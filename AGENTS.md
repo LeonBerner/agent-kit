@@ -41,6 +41,8 @@ opinions on how coding agents work. Codex and OpenCode support comes later.
 - **Plugin agents.** Claude Code ignores `hooks`, `mcpServers`, `permissionMode` and `initialPrompt` in
   them.
 - **No `version` in `plugin.json`.** Without it, each commit is an update.
+- **Evidence.** Add a line only for something that an agent did wrong. Run the same prompt with and without the line, and
+  leave it out if the result is the same.
 - **Personal, not project.** Add an opinion only if it holds across projects.
 - **Writing.** Follow [the writing skill](skills/writing/SKILL.md).
 

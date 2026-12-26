@@ -74,6 +74,12 @@ task with the most risk or the most to learn. Say which tasks depend on others.
 
 If you cannot say how a person will check a task, it is not a task yet.
 
+The attention of a person is the scarcest thing in the plan, so say where it must go:
+
+- **Read closely:** login and permissions, payments, stored data and its schema, a contract that others use, code that
+  much else builds on, and all that nobody can undo.
+- **Check the result:** the requirement is clear, and the tests would catch a mistake.
+
 ## Critique
 
 You cannot see your own blind spots, so let somebody else look. Start a new `critic` subagent before you ask the user to
@@ -118,6 +124,7 @@ For a prototype, give the branch and the commit, never the link to a Claude arti
 - Status: open
 - Depends on: nothing
 - Change: what will be different, and where
+- Attention: read closely, or check the result
 - Review: what the person looks at or runs, and what they should see
 
 ## Risks
