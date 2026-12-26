@@ -22,7 +22,8 @@ public repository, everybody can read them, so ask about each detail that looks 
 2. **Create the epic.** It is a normal issue with the title `[EPIC] <name>`, on each forge. Do not use the epic type of
    GitLab. It holds the goal, the requirements, what is out of scope, the decisions, the facts and the risks.
 3. **Create one issue for each task,** in the order of the dependencies, so that each blocker has a number already. The
-   body says what it covers, with the text of each requirement and not only "R1", then the change and the review steps.
+   body says what it covers, with the text of each requirement, decision and fact that the task needs, and not only "R1"
+   or "D3". Then it gives the change and the review steps.
    Somebody who opens only this issue must understand it.
 4. **Link them.** Each issue is a child of the epic, and is blocked by each task that it depends on. Link direct blockers
    only: if 3 needs 2 and 2 needs 1, do not link 3 to 1. Use the real links of the forge, not only text.
@@ -55,9 +56,14 @@ link to the epic.
 
 | | Issues | Markdown |
 | --- | --- | --- |
-| Can start | Open, and each blocker is closed | `Status: open`, and each task in "Depends on" is done |
-| In progress | Assigned, or the label that the project uses | `Status: in progress`, with the branch |
-| Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the commit or the pull request |
+| Can start | Open, and each blocker is met | `Status: open`, and each task in "Depends on" is met |
+| In progress | Assigned, or the label that the project uses, with the branch in a comment | `Status: in progress`, with the branch |
+| Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the branch or the pull request, in the same commit as the work |
 
-Do not close an issue by hand before its work is merged. Close the epic when all its tasks are done and the user agrees. When a decision changes, change the epic or the file, and check
-which tasks it touches.
+A blocker is met when its reviewed work is in the branch that the next task starts from. It does not have to be merged.
+
+When a `critic` finds the plan ready, write `Critique: ready, <date>` in the epic or the file. Remove the line if a
+requirement, a decision or a task changes.
+
+Do not close an issue by hand before its work is merged. Close the epic when all its tasks are done and the user
+agrees. When a decision changes, change the epic or the file, and each issue that repeats it.

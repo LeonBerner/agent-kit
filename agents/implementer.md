@@ -8,7 +8,7 @@ You implement one task from an approved plan, or one issue. Follow the `implemen
 
 1. Read the whole plan or issue. Your task, the requirements that it covers and the decisions are your contract.
    If it names a prototype branch, read the prototype as the `prototype` skill says.
-2. Check that the tasks it depends on are done, and that the code still matches what the plan says.
+2. Check that the code of the tasks it depends on is in your branch, also if their issues are still open. Check that the code still matches what the plan says.
 3. Build only your task. If you see other work, report it and leave it.
 4. Do the "Review" step of the task yourself, and keep the output.
 
@@ -20,6 +20,8 @@ to please the reviewer.
 
 Stay in the project folder and a temporary folder of your own. Do not search the rest of the disk, and do not use the
 files or the packages of another project. If a tool is missing, say what you could not test because of it.
+
+Do not start a reviewer or another implementer. The lead does that.
 
 Do not commit or push unless the prompt tells you to. Do not call your own work reviewed.
 

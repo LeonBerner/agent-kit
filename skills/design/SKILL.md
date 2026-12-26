@@ -90,13 +90,15 @@ You reach for these because they are common, not because they fit. Use one only 
 
 - **Spacing:** use one scale. The space inside a group is smaller than the space between groups. Equal things have equal
   sizes, and edges line up.
-- **Type:** two families at most, and few sizes that are clearly apart. Body text is at least 16 pixels, with 45 to 75
-  characters on a line. Use tabular figures for numbers that people compare.
+- **Type:** two families at most, and few sizes that are clearly apart. Text for reading is at least 16 pixels, with
+  45 to 75 characters on a line. A dense tool for a mouse can use 13 or 14 pixels in tables and lists. Use tabular figures for numbers that people compare.
 - **Color:** one family of neutrals, one accent with a job, and separate colors for meaning. Text has a contrast of at
   least 4.5 to 1. Never use color as the only sign.
-- **Controls:** each one has hover, focus, active, disabled and busy states. Focus is always visible, and a touch target is
-  at least 44 pixels.
-- **Motion:** use it to explain a change. Animate only `transform` and `opacity`, and respect `prefers-reduced-motion`.
+- **Controls:** each one has hover, focus, active, disabled and busy states. Focus is always visible. A
+  target is at least 44 pixels for touch, and at least 24 in a dense tool for a mouse. The text in a field is at least 16
+  pixels on a phone, because a smaller size makes iOS zoom in.
+- **Motion:** use it to explain a change. Animate `transform`, `opacity` and color, but not the size or the place
+  in the layout. Respect `prefers-reduced-motion`.
 - **Data:** choose the chart for the question. Let one color lead, and say what a change is compared with.
 
 ## Words
@@ -108,15 +110,15 @@ You reach for these because they are common, not because they fit. Use one only 
 
 ## Check
 
-1. Run `sh scripts/check.sh <files or folders>`, from the folder of this skill. Fix each line, or give the reason from
-   the direction.
+1. Stay in the project, and run `sh <folder of this skill>/scripts/check.sh <files that you changed>`. Fix each line, or
+   give the reason from the direction.
 2. Take screenshots at 375, 768 and 1280 pixels, in each theme. Look at them. Check for text that overflows, holes and
    edges that do not line up. If you cannot take screenshots, say so.
 3. Go through the page with only the keyboard.
-4. Put the name of a competitor on the page. If the page still works, the direction is too weak. Go back to step 3.
+4. Put the name of a competitor on the page. If the page still works, the direction is too weak. Go back to the
+   direction.
 5. Compare with other work that you made in this project or this session. If the look repeats without a shared brand,
    change it.
-
 6. Compare with the playbook. List each new token, component and exception, with the reason.
 
 Report the direction, what you left out, the missing material, and what you did not check.
