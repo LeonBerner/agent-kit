@@ -22,7 +22,8 @@ Run this skill in the main conversation, because it asks the user questions and 
 6. Show the user the order, and ask once for what you may do. Skip what the user already answered:
    - commit on task branches
    - push and open pull requests
-   - merge. Without a clear yes, a person merges.
+   - merge. Without a clear yes, a person merges. A general yes does not cover a task that a person must read closely, as
+     the `plan` skill defines it. That task waits for the person, also if the plan does not mark it.
 
 ## Resume
 
@@ -113,11 +114,18 @@ you say that it is done:
 1. Put the branches together, and run all checks on the result.
 2. Start a new `reviewer` for the whole diff against all requirements. It looks for what no single task shows, such
    as a requirement that fell between two tasks.
-3. Give all that it finds to one new `implementer`, on a branch of its own. Then review the fix as in step 5.
+3. Use the whole result once as its user, from the first step to the last. Note each step that is awkward, surprising or
+   does not fit the rest of the product.
+4. Give all that you and the reviewer found to one new `implementer`, on a branch of its own. Then review the fix as in step 5.
 
 Then report:
 
-- **Done:** each task with its branch or pull request, and the order to merge them.
-- **For you to review:** the steps for each task, with the riskiest one first.
+- **Done:** a numbered list of the tasks, with the branch or pull request and the order to merge them. The user can then
+  answer "accept 1 and 3, change 2".
+- **For you to read closely:** those tasks, with the files and the lines that matter most.
+- **For you to check:** the steps for each other task.
+- **For you to try:** what you noted as its user. You judge the feel of a product badly, so ask.
 - **Questions:** each stopped task, with your recommendation.
 - **Left:** the improvements that you skipped, and what nobody tested.
+- **To learn:** each mistake that came back, or that a review found late, with the check or the rule that would prevent it.
+  Prefer a check. Propose it, and do not add it yourself.
