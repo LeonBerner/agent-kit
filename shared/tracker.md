@@ -1,0 +1,63 @@
+# Where a plan lives
+
+A plan has one home. Never keep the same tasks in issues and in a file, because the two will disagree.
+
+## Choose the home
+
+1. If the project says where plans go, or the user does, use that.
+2. If the repository has a remote on a forge, its issues are on, and you can write to it, use **issues**. Check with
+   `git remote -v` and the tool of the forge, such as `gh repo view --json hasIssuesEnabled,viewerPermission,visibility`.
+3. In all other cases, such as a new repository without a remote, use **markdown**.
+
+If there is a remote but the tool is missing or not logged in, say so, and let the user choose between a login and
+markdown. Do not install a tool without a yes.
+
+## Issues
+
+Show the user the whole plan first, with the repository and its visibility. Create the issues only after a yes. In a
+public repository, everybody can read them, so ask about each detail that looks private.
+
+1. **Look for what exists.** Search for an open epic or issue on the same work, and use it. Follow the issue templates and
+   the labels of the project. Do not make new labels.
+2. **Create the epic.** It is a normal issue with the title `[EPIC] <name>`, on each forge. Do not use the epic type of
+   GitLab. It holds the goal, the requirements, what is out of scope, the decisions, the facts and the risks.
+3. **Create one issue for each task,** in the order of the dependencies, so that each blocker has a number already. The
+   body says what it covers, with the text of each requirement and not only "R1", then the change and the review steps.
+   Somebody who opens only this issue must understand it.
+4. **Link them.** Each issue is a child of the epic, and is blocked by each task that it depends on. Link direct blockers
+   only: if 3 needs 2 and 2 needs 1, do not link 3 to 1. Use the real links of the forge, not only text.
+5. **Read them back.** Compare the children and the blockers with the plan, and fix what is missing. If a command fails
+   halfway, continue from what exists. Do not create it again.
+6. **Give the user** the link to the epic, and the tasks that can start now.
+
+| Forge | Tasks under the epic | Blockers |
+| --- | --- | --- |
+| GitHub, with `gh` | Sub-issues: `gh issue create --parent <epic>` | `--blocked-by <numbers>`. Later: `gh issue edit --add-blocked-by` |
+| GitLab, with `glab` | A task list in the epic, and `--linked-issues <epic>`. An issue cannot be the child of an issue. | `/blocked_by #12` in a comment. It needs a paid plan. |
+| Forgejo, with its API | A task list in the epic. It has no sub-issues. | `POST /repos/{owner}/{repo}/issues/{index}/dependencies` |
+
+A task list has one line for each issue, such as `- [ ] #12`. Add it to the epic when the issues exist. Start the body of
+each issue with `Part of #<epic>`, so that the link works in both directions.
+
+Read them back on GitHub with `gh issue view <number> --json parent,subIssues,blockedBy,blocking`. Check the flags with
+`--help`, because they change. If the forge or its plan has no blockers,
+write `Blocked by #12` near the top of the body. Tell the user which links are only text.
+
+## Markdown
+
+Write one file for the effort, `docs/plans/<effort>.md`, unless the project has another place. The file is the epic, and
+each task is a section with `Status:` and `Depends on:`. Commit it with the work, so that other agents can read it.
+
+If the repository gets a forge later, offer to move the open tasks to issues. Then replace the tasks in the file with the
+link to the epic.
+
+## Status
+
+| | Issues | Markdown |
+| --- | --- | --- |
+| Can start | Open, and each blocker is closed | `Status: open`, and each task in "Depends on" is done |
+| In progress | Assigned, or the label that the project uses | `Status: in progress`, with the branch |
+| Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the commit or the pull request |
+
+Do not close an issue by hand before its work is merged. Close the epic when all its tasks are done and the user agrees. When a decision changes, change the epic or the file, and check
+which tasks it touches.

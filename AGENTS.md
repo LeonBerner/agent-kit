@@ -8,6 +8,7 @@ opinions on how coding agents work. Codex and OpenCode support comes later.
 | You add | Put it in |
 | --- | --- |
 | A skill or a reusable prompt | `skills/<name>/SKILL.md` |
+| An opinion on a language, framework or tool | `skills/implement/stacks/<name>.md` |
 | A subagent that needs its own context or fewer tools | `agents/<name>.md` |
 | A rule that a script can check | `hooks/hooks.json`, with the script in `hooks/` |
 | A rule that needs judgement and must apply in every session | `hooks/rules.md` |
@@ -22,12 +23,21 @@ opinions on how coding agents work. Codex and OpenCode support comes later.
   A model can forget an instruction, but a hook always runs. For example, a hook can check the format of
   a commit title. Keep skills and rules for what needs judgement. When a hook blocks an action, its
   message must say how to fix the problem.
+- **Few dependencies.** A hook or a script needs only a POSIX shell, git and the standard Unix tools. Do
+  not add Python, Node, `jq` or a package. If a check needs a parser, look for a simpler check first.
 - **Always-on text.** `hooks/rules.md` costs context in every session. Prefer a skill.
 - **No symlinks in `skills/` or `agents/`.** Codex drops them without an error. If two skills need the
   same text, put a real file in `shared/` and refer to `../../shared/<file>`.
+- **Stack files.** Write one file for each part, such as `react.md` and `pnpm.md`, so that they combine. Start it with a
+  "Use when:" line. Add a line only if an agent would do it wrong without the line. Base it on the official
+  documentation, not on the code of one project. Add a file when the owner starts to use the stack.
+- **Look and feel.** One system for each app: the `design` skill has the rules, and `prototype` makes the playbook.
 - **Names.** The `name` field matches the folder or the file name. To use another skill, name it in the
   text.
 - **Frontmatter.** Keep each value on one line, so that a small adapter can read it.
+- **Models.** Set `model` only where a smaller model did the job well in a test. Use an alias, such as `haiku`.
+  Leave it out for design and judgement, so that the part uses the model of the session. In a skill, `model`
+  works only when the user types the command.
 - **Plugin agents.** Claude Code ignores `hooks`, `mcpServers`, `permissionMode` and `initialPrompt` in
   them.
 - **No `version` in `plugin.json`.** Without it, each commit is an update.

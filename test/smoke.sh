@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on any machine with Claude Code, as the current user.
+# Runs on any machine with Claude Code and git, as the current user.
 # Installs the plugin into a temporary config folder and checks what Claude Code finds.
 set -euo pipefail
 
@@ -13,6 +13,14 @@ fail() {
 # Codex drops symlinks without an error when it installs a plugin.
 links="$(find skills agents -type l)"
 [[ -z "$links" ]] || fail "replace these symlinks with real files: $links"
+
+# A skill can name a shared file that does not exist, and nothing else would notice.
+while read -r file; do
+  [[ -f "$file" ]] || fail "a skill refers to $file, but it does not exist"
+done < <(grep -rhoE 'shared/[a-z0-9-]+\.md' skills agents | sort -u)
+
+test/git-rules.sh
+test/design-check.sh
 
 names=()
 for file in skills/*/SKILL.md agents/*.md; do

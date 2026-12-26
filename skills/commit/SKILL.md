@@ -1,5 +1,6 @@
 ---
 name: commit
+model: haiku
 description: The user's rules for branches, commits and pull request titles. Use when the user asks you to commit, push, or open a pull request.
 ---
 
