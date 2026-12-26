@@ -45,8 +45,14 @@ If a screen is already good, say so and change little.
 2. **Name the obvious design.** Write down the page that this request gets without thought. You will not build it, and
    you will not build its obvious twist.
 3. **Write the direction,** in the form below. For something new, sketch three directions that are far apart, and
-   recommend one. They must differ in the idea, the structure and the typeface, not only in the colors. Treat your first
-   clever idea as a default too: anyone with this request gets it. Keep it only if it beats the other two. Ask the user to choose before you write code.
+   recommend one. They must differ in the idea, the structure and the typeface, not only in the colors. Ask the
+   user to choose before you write code. To get away from the idea that you would always have:
+   - List six concrete things from the world of the users, such as places, objects, print, habits and notation. None of
+     them is a play on the name, or on what the product does.
+   - Draw one with `awk 'BEGIN { srand(); print int(rand() * 6) + 1 }'`. Build one of the three directions on it, with as
+     much care as your favorite.
+   - Recommend the drawn one, or say in one sentence why it is wrong for these users. "The other one shows the product
+     better" is the reason that you would always give, so it does not count.
 4. **Set the tokens:** colors, type, spacing, radius and motion, in one place. Use no literal value outside them.
 5. **Build the first screen,** with real content. Look at a screenshot at 375 and at 1280 pixels wide. Fix it before you
    build the rest.

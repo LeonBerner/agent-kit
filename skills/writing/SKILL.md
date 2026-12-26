@@ -1,7 +1,7 @@
 ---
 name: writing
 model: sonnet
-description: The user's writing style, about 80% of ASD-STE100 Simplified Technical English. Use when you write or edit docs, READMEs, code comments, help text, commit messages, pull requests, issues, skills or agent prompts.
+description: The user's writing style, about 80% of ASD-STE100 Simplified Technical English. Use when you write or edit docs, READMEs, code comments, help text, commit messages, pull requests, issues, messages to people, skills or agent prompts.
 ---
 
 # Writing
@@ -40,6 +40,17 @@ controlled dictionary does not. If the project has its own writing guide, follow
 - Keep a paragraph to one topic and six sentences or fewer.
 - Use a numbered list only for steps, and a bullet list for three or more parallel items.
 - Put a warning before the step that it protects. Give the reason after the command.
+
+## Messages and pull requests
+
+These rules win over "Verbs" and "Sentences" in a message, a comment or a pull request:
+
+- Start with the answer, the result or the request.
+- Use the tense that is true: "The deploy is running" and "The test has failed since Monday" say more than the simple
+  present.
+- Join a fact and its reason with "because".
+- Keep how sure the writer is. A plan is not a promise, and an attempt is not a result.
+- Keep the tone of the writer, and keep quotes and numbers as they are.
 
 ## Code comments
 

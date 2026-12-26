@@ -1,6 +1,6 @@
 ---
 name: implement
-description: The user's way to design and write code, with domain-driven design and hexagonal architecture. Use when you implement a feature, fix a bug, refactor, add a module, or decide where code goes.
+description: The user's way to design and write code, with domain-driven design and hexagonal architecture. Use when you implement a feature, find the cause of a bug or fix it, refactor, add a module, or decide where code goes.
 ---
 
 # Implement

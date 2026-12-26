@@ -82,7 +82,8 @@ artifact or a temporary folder. When the user agrees to it:
    - `README.md`: the question, the decisions with their reasons, what the user rejected and why, the tokens, what is fake,
      and what the prototype does not answer, such as real data, long text, performance and assistive technology.
 2. **Check it.** Open the file from the branch and compare it with the artifact. Search both files for the link to the
-   artifact and for private details. Commit with the `commit` skill.
+   artifact and for private details. Commit with the `commit` skill, and then
+   remove the worktree.
 3. **Ask once if you may push the branch,** unless the user already said so. Without a push, only agents on this machine
    can use it.
 4. **Never merge the branch.** It is a reference, not a step to production. If the user changes the design later, commit
