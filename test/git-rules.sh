@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Runs on any machine with git, as the current user. It uses temporary repos and a fake gh.
+set -euo pipefail
+
+hook="$(cd "$(dirname "$0")/.." && pwd)/hooks/git-rules.sh"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+unset KIT_ANY_TITLE KIT_ALLOW_DEFAULT_BRANCH KIT_ALLOW_ARTIFACT_LINKS
+export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
+export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+failures=0
+
+# Usage: expect <exit code> <branch|title|link> <command as JSON text>
+expect() {
+  local code=0
+  printf '{"tool_input":{"command":"%s","description":"Test"}}' "$3" | sh "$hook" "$2" 2>/dev/null || code=$?
+  if [[ "$code" != "$1" ]]; then
+    echo "git-rules: expected $1, got $code from $2: $3" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+# Usage: titled <exit code> <title>
+titled() {
+  git commit -q --allow-empty -m "$2"
+  expect "$1" title "git commit -m x"
+}
+
+git init -q -b main "$work/repo"
+cd "$work/repo"
+expect 0 branch "git commit -m x"
+git commit -q --allow-empty -m "feat: first"
+
+expect 2 branch "git commit -m x"
+expect 2 branch "git add -A && git commit --amend --no-edit"
+expect 2 branch "git add -A\ngit commit -F - <<'E'\nfeat: a\nE"
+expect 2 branch "git commit -m \\\"feat: a\\\" && git push"
+expect 0 branch "git switch -c work && git commit -m x"
+expect 0 branch "git checkout -b work\ngit commit -m x"
+expect 0 branch "git log --grep commit"
+expect 0 branch "echo git commit"
+expect 0 branch "cat > notes <<'E'\ngit commit -m x\nE"
+KIT_ALLOW_DEFAULT_BRANCH=1 expect 0 branch "git commit -m x"
+cd "$work"
+expect 2 branch "cd $work/repo && git commit -m x"
+expect 2 branch "git -C $work/repo commit -m x"
+expect 0 branch "git -C $work/missing commit -m x"
+cd repo
+
+git switch -q -c work
+expect 0 branch "git commit -m x"
+titled 0 "feat(auth)!: reject a token"
+titled 0 "docs: explain"
+titled 0 "fixup! Add a thing"
+titled 2 "Add a thing"
+titled 2 "update: things"
+titled 2 "feat add"
+expect 0 title "git status"
+KIT_ANY_TITLE=1 expect 0 title "git commit -m x"
+GIT_COMMITTER_DATE="2020-01-01T00:00:00Z" git commit -q --allow-empty -m "An old title"
+expect 0 title "git commit -m x"
+
+link="https://claude.ai/""artifact/Abc123"
+echo "See $link" >notes.md
+git add notes.md
+git commit -q -m "docs: add notes"
+expect 2 link "git add -A && git commit -m x"
+expect 0 link "git status"
+KIT_ALLOW_ARTIFACT_LINKS=1 expect 0 link "git commit -m x"
+echo "See the branch prototype/notes" >notes.md
+git commit -q -a -m "docs: remove the link"
+expect 0 link "git commit -m x"
+git commit -q --allow-empty -m "docs: add more" -m "From $link"
+expect 2 link "git commit -m x"
+git commit -q --allow-empty -m "docs: explain claude.ai artifacts"
+expect 0 link "git commit -m x"
+
+mkdir "$work/bin"
+printf '#!/bin/sh\necho "$FAKE_TITLE"\n' >"$work/bin/gh"
+chmod +x "$work/bin/gh"
+export PATH="$work/bin:$PATH"
+FAKE_TITLE="Add a thing" expect 2 title "gh pr create --title x"
+FAKE_TITLE="feat: add a thing" expect 0 title "gh pr create --title x"
+FAKE_TITLE="" expect 0 title "gh pr create --title x"
+
+git update-ref refs/remotes/origin/work HEAD
+git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/work
+expect 2 branch "git commit -m x"
+git switch -q main
+expect 0 branch "git commit -m x"
+
+[[ "$failures" == 0 ]] || exit 1
+echo "git-rules: ok"

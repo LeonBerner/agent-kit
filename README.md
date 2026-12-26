@@ -4,6 +4,8 @@ Opinionated skills, subagents and working rules for coding agents, as one Claude
 
 ## Install
 
+The plugin needs only Claude Code, git and a POSIX shell.
+
 On a machine with a clone, add the clone. Claude Code then reads your working copy.
 
 ```sh
@@ -45,9 +47,35 @@ which has priority over the user settings.
 | Part | Use |
 | --- | --- |
 | `/kit:writing` | Write in about 80% Simplified Technical English |
+| `/kit:plan` | Spar about an effort, resolve the open questions, and split it into tasks that a person can review. Saves an epic with linked issues, or a markdown file |
+| `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer and a reviewer for each task |
+| `/kit:implement` | Design and write code with a domain core, ports and adapters |
+| `/kit:prototype` | See how a design could look, compare variants, and iterate in a Claude artifact. The agreed version goes on a `prototype/<name>` branch |
+| `/kit:design` | Design a user interface that belongs to one product and does not look generated |
+| `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles |
 | `/kit:commit` | Branch, commit and title a pull request |
-| `kit:reviewer` | Review a change with read-only tools and a fresh context |
+| `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
+| `kit:critic` | Look for gaps, wrong facts and work that makes no sense in a plan, before anybody builds it. It cannot change files |
+| `kit:implementer` | Build one task from an approved plan, or one issue, with a fresh context |
+| `kit:reviewer` | The agent that `/kit:review` starts, with read-only tools and a fresh context |
 | `hooks/rules.md` | Four working rules that load in every session |
+| `hooks/git-rules.sh` | Block a commit on the default branch, and make Claude fix a title that is not a Conventional Commit or a commit with a link to a Claude artifact |
+
+## Turn off a check in a project
+
+Add the variable to `.claude/settings.json` in the project, then start a new session:
+
+```json
+{
+  "env": {
+    "KIT_ANY_TITLE": "1",
+    "KIT_ALLOW_DEFAULT_BRANCH": "1",
+    "KIT_ALLOW_ARTIFACT_LINKS": "1"
+  }
+}
+```
+
+The checks cover only the commands that Claude runs. The title check runs after the commit.
 
 ## Other tools
 
@@ -55,3 +83,7 @@ Codex can install the skills from this repo with `codex plugin marketplace add L
 and `codex plugin add kit@agent-kit`. It does not load the subagent. OpenCode needs an adapter that
 does not exist yet. Do not point OpenCode at `agents/`, because OpenCode 1.19.4 then rejects its whole
 config.
+
+## License
+
+[MIT](LICENSE)
