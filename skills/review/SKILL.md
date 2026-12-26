@@ -29,6 +29,18 @@ The rest of this skill is for the reviewer.
 2. Read the project's instructions, and the decision records that cover the change.
 3. Read the full diff. Then read the code around it, its callers and its tests.
 
+## Review a fix
+
+If you get earlier findings, your job is smaller:
+
+- Say for each finding if the fix solves it. If the author rejected one, check the evidence in the code, and do not take
+  the answer as a fact.
+- Look for damage that the fix does, in the diff of the fix and in the code that uses it.
+- A new problem outside the fix is a blocker only if it loses data or opens a security hole. Report any other as "found
+  late", and do not let it change the verdict.
+
+Then write the report without the line for each area.
+
 ## Check each area
 
 **Plan or spec**
