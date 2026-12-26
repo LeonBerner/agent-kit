@@ -1,0 +1,50 @@
+---
+name: writing
+description: The user's writing style, about 80% of ASD-STE100 Simplified Technical English. Use when you write or edit docs, READMEs, code comments, help text, commit messages, pull requests, issues, skills or agent prompts.
+---
+
+# Writing
+
+Write about 80% of the way to ASD-STE100 Simplified Technical English. The sentence rules apply. The
+controlled dictionary does not. If the project has its own writing guide, follow that guide.
+
+## Sentences
+
+- Give each sentence one idea.
+- Keep an instruction to 20 words or fewer, and a description to 25 words or fewer.
+- Write an instruction in the imperative, with one instruction in each sentence.
+- Put the condition first: "If the run fails, retry it."
+- Keep the small words. Do not drop "the", "a" or "that" to save space.
+- Do not use a semicolon. Write two sentences or a list.
+
+## Verbs
+
+- Use the active voice, and name who or what does the action.
+- Use the simple present, past and future. Do not use the perfect tenses.
+- Do not use the "-ing" form as a verb. Write "The job runs", not "The job is running".
+- Use a verb, not a noun made from it. Write "Check the log", not "Perform a check of the log".
+- Use "must" for a rule, "can" for what is possible and "should" only for advice.
+
+## Words
+
+- Use one word for one thing. Do not change a word for variety.
+- If the project has a glossary, use its words.
+- Put no more than three nouns in a row.
+- Write "such as" and "that is", not "e.g." and "i.e.".
+- Say the exact thing. Do not write hype or filler.
+
+## Structure
+
+- Start with what the reader needs. Do not write about the page itself.
+- Keep a paragraph to one topic and six sentences or fewer.
+- Use a numbered list only for steps, and a bullet list for three or more parallel items.
+- Put a warning before the step that it protects. Give the reason after the command.
+
+## Code comments
+
+Write no comment by default. If a reader would make a mistake without one, write one sentence beside
+the code.
+
+## Exceptions
+
+Keep technical names as they are. If a rule makes a sentence awkward, prefer the clear sentence.

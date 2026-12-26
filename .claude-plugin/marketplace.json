@@ -1,0 +1,12 @@
+{
+  "name": "agent-kit",
+  "description": "Skills, subagents and working rules for coding agents",
+  "owner": { "name": "Leon Torgersen Berner" },
+  "plugins": [
+    {
+      "name": "kit",
+      "source": "./",
+      "description": "Leon's opinionated skills, subagents and working rules for coding agents"
+    }
+  ]
+}

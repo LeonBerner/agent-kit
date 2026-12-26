@@ -1,0 +1,6 @@
+{
+  "name": "kit",
+  "description": "Leon's opinionated skills, subagents and working rules for coding agents",
+  "author": { "name": "Leon Torgersen Berner" },
+  "repository": "https://github.com/LeonBerner/agent-kit"
+}

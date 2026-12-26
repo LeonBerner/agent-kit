@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Runs on any machine with Claude Code, as the current user.
+# Installs the plugin into a temporary config folder and checks what Claude Code finds.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+fail() {
+  echo "smoke: $*" >&2
+  exit 1
+}
+
+# Codex drops symlinks without an error when it installs a plugin.
+links="$(find skills agents -type l)"
+[[ -z "$links" ]] || fail "replace these symlinks with real files: $links"
+
+names=()
+for file in skills/*/SKILL.md agents/*.md; do
+  [[ -f "$file" ]] || fail "no files match $file"
+  if [[ "$file" == skills/* ]]; then
+    expected="$(basename "$(dirname "$file")")"
+  else
+    expected="$(basename "$file" .md)"
+  fi
+  grep -qx "name: $expected" "$file" || fail "$file must contain the line 'name: $expected'"
+  names+=("$expected")
+done
+
+claude plugin validate . >/dev/null || fail "run 'claude plugin validate .' to see the problem"
+
+CLAUDE_CONFIG_DIR="$(mktemp -d)"
+export CLAUDE_CONFIG_DIR
+trap 'rm -rf "$CLAUDE_CONFIG_DIR"' EXIT
+
+claude plugin marketplace add "$PWD" >/dev/null
+claude plugin install kit@agent-kit >/dev/null
+details="$(claude plugin details kit)"
+for name in "${names[@]}"; do
+  grep -qw -- "$name" <<<"$details" || fail "Claude Code did not find $name"
+done
+grep -q 'Hooks ([1-9]' <<<"$details" || fail "Claude Code did not find the hooks"
+
+echo "smoke: ok (${names[*]})"
