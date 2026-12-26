@@ -84,6 +84,10 @@ and `codex plugin add kit@agent-kit`. It does not load the subagent. OpenCode ne
 does not exist yet. Do not point OpenCode at `agents/`, because OpenCode 1.19.4 then rejects its whole
 config.
 
+## Contributing
+
+Contributions are welcome, but there is no guarantee of a response or a merge. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE)
