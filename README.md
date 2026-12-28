@@ -28,6 +28,12 @@ claude plugin marketplace update agent-kit
 claude plugin update kit@agent-kit
 ```
 
+## Uninstall
+
+```sh
+claude plugin uninstall kit@agent-kit
+```
+
 ## Commands
 
 | Command | What it does |
