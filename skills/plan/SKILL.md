@@ -1,5 +1,6 @@
 ---
 name: plan
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**)
 description: Spar with the user to plan an effort, resolve every open question without assumptions, and break the work into small tasks that a person can review. Use when the user wants to plan, scope, design or break down work before the code.
 ---
 

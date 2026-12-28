@@ -1,6 +1,6 @@
 ---
 name: review
-description: Objective review of a change against its plan or spec, backwards compatibility, blast radius, security, performance and the implement principles. Use when the user asks for a review, or before you open a pull request for a change that matters.
+description: Objective review of a change against its plan or spec, backwards compatibility, blast radius, security, performance and the implement principles. Use when the user asks for a review, or once before you open a pull request for a change that matters. Do not use it after each edit, or for a small change with an obvious result.
 ---
 
 # Review

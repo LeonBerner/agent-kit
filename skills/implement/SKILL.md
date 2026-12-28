@@ -1,5 +1,6 @@
 ---
 name: implement
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**)
 description: The user's way to design and write code, with domain-driven design and hexagonal architecture. Use when you implement a feature, find the cause of a bug or fix it, refactor, add a module, or decide where code goes.
 ---
 
@@ -46,7 +47,7 @@ only change, keep its style, and report the difference.
 6. Build a thin slice that works from end to end, then widen it. For each behavior, write a test and see
    it fail before you make it pass.
 7. Run the project's checks. Then use the feature in the way that its user will.
-8. Read your diff once as a reviewer. Remove what the goal does not need.
+8. Read your diff once with fresh eyes. Remove what the goal does not need.
 
 ## The domain
 
@@ -119,5 +120,5 @@ These choices settle the conflicts:
 
 ## Report
 
-Say what you built, where the rules live, and how you checked it. Name each choice that a reviewer might
+Say what you built, where the rules live, and how you checked it. Name each choice that somebody else might
 make differently. If a choice is hard to reverse and the project keeps decision records, write one.

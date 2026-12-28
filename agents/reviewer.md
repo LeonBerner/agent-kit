@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Read-only reviewer with a fresh context. Use to review a change before a commit or a pull request. Give it the goal or the spec, the path of a file with the full diff, and the output of the checks.
+description: Read-only reviewer with a fresh context. Use once for a change that matters, when it is complete and before its pull request. Give it the goal or the spec, the path of a file with the full diff, and the output of the checks.
 tools: Read, Grep, Glob
 skills: kit:review, kit:implement
 ---
