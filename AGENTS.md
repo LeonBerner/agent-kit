@@ -1,3 +1,10 @@
+# Personal preferences
+
+Before you start, read `AGENTS.local.md` in the root of this repo, if it exists. It holds the personal preferences of
+the user. If it disagrees with this file, follow `AGENTS.local.md`.
+
+Git does not copy the file to a worktree. If you work in a worktree, read the file in the main clone.
+
 # Instructions for work in this repo
 
 This repo is a Claude Code plugin named `kit`, and the marketplace that lists it. It holds the owner's
@@ -45,6 +52,17 @@ opinions on how coding agents work. Codex and OpenCode support comes later.
   leave it out if the result is the same.
 - **Personal, not project.** Add an opinion only if it holds across projects.
 - **Writing.** Follow [the writing skill](skills/writing/SKILL.md).
+- **Instructions for agents.** Write them in this file. Do not add a `CLAUDE.md`, because Claude Code then ignores
+  `AGENTS.md`.
+
+## Docs
+
+- `README.md`: what the repo is, the first setup and the daily commands, with links to the runbooks
+- `docs/runbooks/<name>.md`: the steps for one job. Name the file after the job, such as `add-an-adapter.md`.
+- `docs/`: all other docs
+
+Before you add a doc, look for one that covers the topic, and update it instead. Create `docs/` when the first doc needs
+it. If a change makes a doc wrong, update that doc in the same task.
 
 ## Checks
 

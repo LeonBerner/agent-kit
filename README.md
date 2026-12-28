@@ -9,7 +9,7 @@ The plugin needs only Claude Code, git and a POSIX shell.
 On a machine with a clone, add the clone. Claude Code then reads your working copy.
 
 ```sh
-claude plugin marketplace add ~/dev/agent-kit
+claude plugin marketplace add <path of the clone>
 claude plugin install kit@agent-kit
 ```
 
@@ -27,6 +27,15 @@ from GitHub:
 claude plugin marketplace update agent-kit
 claude plugin update kit@agent-kit
 ```
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `test/smoke.sh` | Runs all the checks. Run it before each commit |
+| `claude --plugin-dir .` | Starts a session with the kit from this clone, without an install |
+
+[AGENTS.md](AGENTS.md) has the rules for a change to this repo.
 
 ## Settings
 

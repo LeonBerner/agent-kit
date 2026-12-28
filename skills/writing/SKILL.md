@@ -20,10 +20,13 @@ controlled dictionary does not. If the project has its own writing guide, follow
 
 ## Verbs
 
-- Use the active voice, and name who or what does the action.
-- Use the simple present, past and future. Do not use the perfect tenses.
+- Use the active voice, and name who or what does the action. Use the passive voice only if nobody knows who does
+  the action, or if it does not matter.
+- Use the simple present, past and future. Use a perfect tense only if the simple tense loses information. "The job has
+  completed" says that its output is ready now.
 - Do not use the "-ing" form as a verb. Write "The job runs", not "The job is running".
 - Use a verb, not a noun made from it. Write "Check the log", not "Perform a check of the log".
+- Use one plain verb, not a phrasal verb. Write "start", not "spin up", and "contact", not "reach out".
 - Use "must" for a rule, "can" for what is possible and "should" only for advice.
 
 ## Words
@@ -41,6 +44,12 @@ controlled dictionary does not. If the project has its own writing guide, follow
 - Use a numbered list only for steps, and a bullet list for three or more parallel items.
 - Put a warning before the step that it protects. Give the reason after the command.
 
+## Edits
+
+- Keep the meaning. Do not add a fact, a cause or a number that the source does not give.
+- Keep how sure the writer is. Do not change "may have failed" to "failed".
+- Keep each condition, exception and warning, also if the sentence gets longer.
+
 ## Messages and pull requests
 
 These rules win over "Verbs" and "Sentences" in a message, a comment or a pull request:
@@ -49,7 +58,7 @@ These rules win over "Verbs" and "Sentences" in a message, a comment or a pull r
 - Use the tense that is true: "The deploy is running" and "The test has failed since Monday" say more than the simple
   present.
 - Join a fact and its reason with "because".
-- Keep how sure the writer is. A plan is not a promise, and an attempt is not a result.
+- Do not promise too much. A plan is not a promise, and an attempt is not a result.
 - Keep the tone of the writer, and keep quotes and numbers as they are.
 
 ## Code comments
