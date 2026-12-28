@@ -60,7 +60,7 @@ link to the epic.
 | In progress | Assigned, or the label that the project uses, with the branch in a comment | `Status: in progress`, with the branch |
 | Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the branch or the pull request, in the same commit as the work |
 
-A blocker is met when its reviewed work is in the branch that the next task starts from. It does not have to be merged.
+A blocker is met when its finished work is in the branch that the next task starts from. It does not have to be merged.
 
 When a `critic` finds the plan ready, write `Critique: ready, <date>` in the epic or the file. Remove the line if a
 requirement, a decision or a task changes.
