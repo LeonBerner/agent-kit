@@ -1,5 +1,6 @@
 ---
 name: lead
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**)
 disable-model-invocation: true
 description: Lead an epic, an approved plan or a set of issues to the end, with an implementer for each task and an independent reviewer where a mistake would matter. Use when the user asks to build a whole plan, epic or list of issues, not one single change.
 ---

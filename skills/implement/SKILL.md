@@ -1,5 +1,6 @@
 ---
 name: implement
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**)
 description: The user's way to design and write code, with domain-driven design and hexagonal architecture. Use when you implement a feature, find the cause of a bug or fix it, refactor, add a module, or decide where code goes.
 ---
 
