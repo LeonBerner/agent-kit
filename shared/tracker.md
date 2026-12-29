@@ -60,8 +60,8 @@ link to the epic.
 | In progress | Assigned, or the label that the project uses, with the branch in a comment | `Status: in progress`, with the branch |
 | Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the branch or the pull request, in the same commit as the work |
 
-If a test writer worked on the task, the snapshot and the list of its test files stand beside the branch, as the `lead`
-skill says.
+If a test writer started on the task, a note stands beside the branch. When it is done, the snapshot and the list of its
+test files replace the note, as the `lead` skill says.
 
 A blocker is met when its finished work is in the branch that the next task starts from. It does not have to be merged.
 

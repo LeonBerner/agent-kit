@@ -405,7 +405,7 @@ run_setup() {
   # shellcheck disable=SC2016
   git -C "$repo" archive --format=tar "$tree" |
     in_machine sh -c 'mkdir "$HOME/project" && tar -xf - -C "$HOME/project"' ||
-    die 6 "the code could not be sent into the machine"
+    die 1 "the code could not be sent into the machine"
   say "running .kit/attack-setup.sh, for at most $((setup_seconds / 60)) minutes"
   # In the background, because the shell handles a signal at once only while it waits.
   # shellcheck disable=SC2016
@@ -547,10 +547,10 @@ start() {
   check_credentials
 
   # The lock is ours, so a machine that exists now belongs to nobody, and its settings are unknown.
-  ! machine_exists || remove_machine || die 6 "an old machine could not be removed"
+  ! machine_exists || remove_machine || die 1 "an old machine could not be removed"
   say "starting the machine"
-  start_machine || die 6 "Colima could not start the machine"
-  clean_docker || die 6 "the parts of an earlier project could not be removed from the image disk"
+  start_machine || die 1 "Colima could not start the machine"
+  clean_docker || die 1 "the parts of an earlier project could not be removed from the image disk"
 
   gateway="$(in_machine ip -4 route show default | awk '{ print $3; exit }')"
   [ -n "$gateway" ] || die 7 "the machine has no gateway"
@@ -560,7 +560,7 @@ start() {
     die 7 "the machine does not reach this host at $gateway, so a check after the rules would prove nothing"
   set_setup_rules || die 7 "the rules for the setup could not be set"
 
-  build_attack_image || die 6 "the image for the attacks could not be built"
+  build_attack_image || die 1 "the image for the attacks could not be built"
   run_setup
   set_attack_rules || die 7 "the rules for the attack could not be set"
   check_network

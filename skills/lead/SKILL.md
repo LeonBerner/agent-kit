@@ -33,10 +33,11 @@ An earlier session can stop in the middle of a task. Compare the status in the h
 branches, the worktrees, the log and the pull requests. If they disagree, trust git, and correct the status.
 
 - Continue a branch that has work, also uncommitted work. Do not start the task again.
-- If the task needs a test writer, look for the snapshot of its tests beside the branch, before you start an
-  `implementer`. If there is none, or git no longer has that tree, give a new `test-writer` the task and the diff that
-  exists, and continue as in step 2.
-- Give a new `implementer` the task and the diff that exists. It finishes the task, and then you continue with step 4.
+- For each task that you continue, look for a note or a snapshot of a test writer beside the branch, before you start an
+  `implementer`. Give a new `test-writer` the task and the diff that exists, and continue as in step 2, if there is only
+  the note, if git no longer has the tree of the snapshot, or if the task needs a test writer and has neither.
+- Give a new `implementer` the task, the diff that exists, and the recorded list of test files, if there is one. Say
+  that these files must not change. It finishes the task, and then you continue with step 4.
 - Do not build, review or critique a finished task again.
 
 ## The gate: do not start with holes
@@ -80,6 +81,10 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
 - If `colima`, `docker` or `nc` is missing on this host, propose nothing. Tell the user that attacks will only be listed.
 - If the project needs a login to install, or an outside service to run, it cannot start in the machine. Tell the user,
   and record it in the `AGENTS.md` of the project.
+- In the root of the project, compare the names from `git ls-files -co --exclude-standard` with the list in
+  `credential_files` of `"${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attack-box.sh"`. Do not open these files. An `.npmrc`
+  counts only if `git grep --untracked -l _auth -- '*.npmrc'` prints it. If a name matches, the machine does not start.
+  Name the files to the user, and propose nothing while they are there.
 - In all other cases, propose the script to the user together with the other questions. Say what it starts, and which test
   users it prints. The section "The script of the project" in the `review` skill says what it must do.
   - After a yes, add it to the plan as a small task before the others. Each task that needs an attacker depends on it. Give
@@ -130,16 +135,17 @@ The implementer must not change these tests, and git shows if it did. A snapshot
 
 For each run of a `test-writer`, also when it corrects a test:
 
-1. Remove the old record, if there is one. A missing record then shows the next session that this step did not finish.
+1. Write the note "test writer started" beside the branch, in the home of the plan. It replaces the old record, if there is
+   one. A note without a snapshot shows the next session that this step did not finish.
 2. Take a snapshot, and start the `test-writer` with what an `implementer` gets. For a correction, use the same one, and
    give it the objection word for word.
 3. Take a second snapshot. `git diff --no-renames --name-only <first> <second>` gives the files that it changed. If one of
    them is not a test file, or a file that only tests use, send it back. If a test file from its report is missing,
    git ignores that file, so send it back too. Then take the second snapshot again, and keep the first.
-4. If the status of the test writer is "done", record the second snapshot and the list of test files beside the branch, in
-   the home of the plan. If it stopped with a question, record nothing until a later run is done. The list holds the files
-   of all runs. If an interrupted session lost the old list, find them in the diff from the start commit. Only after the
-   record, start or continue the `implementer`.
+4. If the status of the test writer is "done", replace the note with a record: the second snapshot and the list of test
+   files. If it stopped with a question, keep the note until a later run is done. The list holds the files of all runs. If
+   an interrupted session lost the old list, find them in the diff from the start commit. Only after the record, start or
+   continue the `implementer`.
 
 After each run of an `implementer`:
 
@@ -240,9 +246,11 @@ you say that it is done:
 4. If you or the reviewer found something, make a branch for the fix from the combined result. If test writers worked on
    the tasks, resolve each conflict and take a new snapshot there. Compare it with the snapshot of each task: the test
    files of that task may differ only by the changes of the other tasks. Then record it with the test files of all tasks.
-   Use only this record for the fix, not those of the tasks. A finding about one of these tests goes to a
-   `test-writer` first. Give all the rest to one new `implementer`, with the list of the test files that must not change.
-   Then check the fix as in steps 4 and 6 of "For each task".
+   Use only this record for the fix, not those of the tasks. A finding goes to a `test-writer` first, as in step 2 of "For
+   each task", if it is about one of these tests, or if its fix needs a test writer as the `plan` skill defines it. Then
+   give each finding that needs other changes to one new `implementer`, with the list of the test files that must not
+   change. Check the fix as in steps 4 and 6. If it changes login, permissions, or input that an attacker controls, also do
+   step 5, with its `reviewer` and its attacker.
 
 Then report:
 
@@ -251,6 +259,8 @@ Then report:
 - **For you to read closely:** those tasks, with the files and the lines that matter most.
 - **Security:** for each task that needs an attacker, the mode, each proven hole with its fix, each opening that you
   dropped with the reason, and each point for which a pull request waits. If the value of the mode is unknown, say so.
+- **Tests:** what the agents reported: the time before and after, each suite over its limit, and each test that is slow,
+  sleeps or can be left out. If there is something to clean up, say that `/kit:tests clean up` proposes how.
 - **For you to check:** the steps for each other task. Say which tasks had no reviewer, and why.
 - **For you to try:** what you noted as its user. You judge the feel of a product badly, so ask.
 - **Questions:** each stopped task, with your recommendation.
