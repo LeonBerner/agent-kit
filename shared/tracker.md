@@ -57,8 +57,8 @@ link to the epic.
 | | Issues | Markdown |
 | --- | --- | --- |
 | Can start | Open, and each blocker is met | `Status: open`, and each task in "Depends on" is met |
-| In progress | Assigned, or the label that the project uses, with the branch and the ID of the effort in a comment | `Status: in progress`, with the branch and the ID of the effort |
-| Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the branch or the pull request, in the same commit as the work |
+| In progress | Assigned, or the label that the project uses, with the branch, the ID of the effort and the original branch of the project folder in a comment | `Status: in progress`, with the branch, the ID of the effort and the original branch of the project folder |
+| Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the branch or the pull request, the ID of the effort and the original branch, in the same commit as the work |
 
 If a test writer started on the task, a note stands beside the branch. When it is done, the snapshot and the list of its
 test files replace the note, as the `lead` skill says.

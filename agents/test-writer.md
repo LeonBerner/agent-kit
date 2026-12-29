@@ -36,10 +36,12 @@ commit or push.
 Stop each program that you started when the task is done, by its process ID. If the prompt gives the ID of an effort, mark
 all that you make in Docker, because the effort removes it at the end:
 
-- Give each container, volume, network and image the label `--label kit.effort=<ID>` and the name `<ID>-<word>`. Never build,
-  tag or create under a name that the project or the user uses, because the thing of the user then gets lost.
-- For Compose, use `docker compose -p <ID>-<word>`. This does not change a fixed `container_name:`, the `name:` of a volume
-  or a network, or the `image:` of a service with `build:`. Override each one in a second file in the temporary folder.
+- Give each container, volume, network and image the label `--label kit.effort=<ID>` and the name `<ID>-<word>`. Never
+  build, tag or create under a name that the project or the user uses, because the thing of the user then gets lost.
+- For Compose, use `docker compose -p <ID>-<word>`. This does not change a fixed `container_name:`, the `name:` of a
+  volume or a network, or the `image:` and the `build.tags:` of a service with `build:`. Override each one in a second
+  file in the temporary folder. Compose adds the two lists of `tags:` together, so write `tags: !override [<ID>-<word>]`
+  or `tags: !reset []`.
 - If you cannot change such a name, such as in a script of the project, do not run it, and report that.
 
 Report in this form:

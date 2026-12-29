@@ -33,14 +33,20 @@ Run this skill in the main conversation, because it asks the user questions and 
 An earlier session can stop in the middle of a task. Compare the status in the home of the plan with `git status`, the
 branches, the worktrees, the log and the pull requests. If they disagree, trust git, and correct the status.
 
-Take the ID of the effort from the home of the plan. For a markdown plan, look also in its copy on each task branch and in
-each worktree, with the uncommitted changes. If the ID is nowhere, `effort.sh list` prints the efforts on this machine. Take
-one of them only if its file `${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit/<ID>` names a worktree of this plan, or if the
-user confirms it. The same project folder or a similar name proves nothing: another session can work on another plan there,
-and `remove` would delete its things.
+Another session can work on this plan, or in this project folder, at the same time, and `remove` would delete its things. So
+find the ID of the effort in this order:
 
-Run `effort.sh resume <ID>` if the effort did not reach "The end", also if its status is `kept`. In all other cases, begin a
-new effort. Name an old one that can belong to this plan under "Kept", and do not touch its things.
+1. Take only an ID that stands beside a task that you continue, or beside the done tasks if only "The end" is left. For a
+   markdown plan, look also in its copy on each task branch and in each worktree, with the uncommitted changes.
+2. If there is none, `effort.sh list` prints the efforts on this machine. Take one only if its file
+   `${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit/<ID>` names a worktree of such a task, or if the user confirms it. The
+   same project folder or a similar name proves nothing.
+3. Ask the user if another session still works on that effort, and wait for the answer, unless the user already said that
+   the session ended. A status, an old date or a stopped program does not answer this. If a session still works on it, leave
+   its tasks alone.
+4. If the session ended and the effort did not reach "The end", run `effort.sh resume <ID>`, also if its status is `kept`.
+   In all other cases, also without a clear answer, begin a new effort. Write its ID and the original branch beside each
+   task that you continue. Name the old effort under "Kept", and do not touch its things.
 
 - Continue a branch that has work, also uncommitted work. Do not start the task again.
 - For each task that you continue, look for a note or a snapshot of a test writer beside the branch, before you start an
@@ -115,7 +121,8 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
    holds the decisions and the facts. Do not add your own ideas about the design. If a test writer worked on the task,
    add the list of its test files, and say that they must not change.
 4. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof. If a test
-   writer worked on the task, compare its tests with the snapshot, and run them.
+   writer worked on the task, compare its tests with the snapshot, and run them. If a check makes a thing in Docker under a
+   fixed name that you cannot change, ask the user before you run it. Until it ran, the task is not checked.
 5. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull request.
    Do not review after each turn of the implementer. Read the diff yourself, and use the section "Which change needs a
    reviewer". For a review, follow the `review` skill with a new `reviewer`. Give it the same plan, or issue and epic, as
@@ -261,8 +268,8 @@ mark each thing when you make it:
 At "The end", and when the user stops the effort:
 
 1. Stop the agents that still run.
-2. Switch the project folder back to the branch that you noted. If it has uncommitted work, do not switch, and name the
-   branch and the files under "Kept".
+2. If the project folder is on a branch that this effort made, switch it back to the original branch that you noted. If it
+   has uncommitted work, do not switch, and name the branch and the files under "Kept".
 3. Run `effort.sh remove <ID>` from the project folder, without a question. If it keeps something, do not remove that in
    another way.
 
