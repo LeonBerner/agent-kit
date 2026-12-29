@@ -66,7 +66,8 @@ plain_path() {
 }
 
 check_command() {
-  only="Run only this, on one line and with nothing else: sh \"$box\" run <name> <script name>"
+  only="$no_own_machine Otherwise run only this, on one line and with nothing else: \
+sh \"$box\" run <name> <script name>"
   sandbox="$(field dangerouslyDisableSandbox)" || block "The call cannot be read. $only"
   case "$sandbox" in
     '' | false) ;;
@@ -86,7 +87,8 @@ check_command() {
 }
 
 check_file() {
-  only="Write only a script directly in $folder, with letters, digits, '.', '_' and '-' in its name"
+  only="$no_own_machine Otherwise write only a script directly in $folder, \
+with letters, digits, '.', '_' and '-' in its name"
   file="$(field file_path)" || block "The path cannot be read. $only."
   case "$file" in
     "\"$folder/"*'"') ;;
@@ -99,6 +101,8 @@ check_file() {
 box="$(cd "${0%/*}/.." && pwd)/skills/review/scripts/attack-box.sh"
 plain_path "$box" || block "The path of the kit has a character that this check cannot compare. Run nothing, and say so."
 
+# The lock can belong to another session, and the input of the hook does not say which one the attacker works for.
+no_own_machine="If your prompt gave you no machine, run and write nothing, and report the openings."
 no_machine="No virtual machine runs for attacks. Run and write nothing, and report the openings that you see in the code."
 state="${XDG_STATE_HOME:-${HOME:+$HOME/.local/state}}"
 folder=

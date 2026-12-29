@@ -67,6 +67,9 @@ For each attack or opening, with the proven ones first:
   away with the machine, and somebody else must run the same attack again. Leave it out if nothing ran.
 - **Output:** the lines that show the result. Leave them out if nothing ran.
 
-Then name each suspicion that you got and that is not in this list, with the line of code that speaks against it. Never
-call the change or a part of it safe, because a failed attack proves only that this attack failed. End with what you did
-not try.
+If you had a machine, each suspicion that you got is in this list with one of the three results, also if the code seems
+to stop it. "Not valid" or "blocked" is not a result. Without a machine, name each suspicion that is not an opening
+after the list, with the line of code that speaks against it.
+
+Never call the change or a part of it safe, because a failed attack proves only that this attack failed. End with what
+you did not try.
