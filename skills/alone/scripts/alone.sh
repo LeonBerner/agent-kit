@@ -651,7 +651,7 @@ write_comment() {
     echo "<!-- agent-kit lost $word -->"
     echo "**The run on the machine \`$machine\` does not have this issue any more.** The issue has another claim, or somebody removed \`kit-working\`. So this run changed no label.${why:+ $why}"
     what_is_left
-    printf '\n%s\n' "Look at the open pull requests that name this issue, because two runs can have built the same thing. If no other machine builds it and work is left, set the label \`$label\` again."
+    printf '\n%s\n' "Look at the open pull requests that name this issue, because two runs can have built the same thing. If the issue has \`kit-waits\`, the earlier comment with the question or the reason still counts. If no other machine builds it and work is left, remove \`kit-working\` if it is there, and set the label \`$label\` again."
     ended_efforts
     return
   fi

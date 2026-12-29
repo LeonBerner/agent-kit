@@ -519,8 +519,9 @@ holds() {
   # GitHub can show an old state for some seconds. Only what comes after the own claim says that the issue is lost.
   ! awk -v word="$2" -v found="$found" '
     $1 == "claim" && $5 == word { claimed = 1 }
+    claimed && $1 == "on" && $2 == "kit-working" { set = 1 }
     claimed && $1 == "off" && $2 == "kit-working" { removed = 1 }
-    END { exit !(claimed && (found != "" || removed)) }' "$tmp/timeline" || exit 4
+    END { exit !(claimed && ((found != "" && set) || removed)) }' "$tmp/timeline" || exit 4
   say "$repo#$1: GitHub does not show clearly which claim has the run"
   exit 1
 }

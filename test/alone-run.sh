@@ -446,7 +446,8 @@ for outcome in question built; do
   run 1
   wrote comment
   comment "does not have this issue any more" "changed no label" "Run ended: kit-one-1a" "<!-- agent-kit lost $WORD -->" \
-    'If no other machine builds it and work is left, set the label `kit-ready` again'
+    'If the issue has `kit-waits`, the earlier comment with the question or the reason still counts.' \
+    'work is left, remove `kit-working` if it is there, and set the label `kit-ready` again'
   ! grep -q "agent-kit waits" "$HUB/comment" || fail "the comment has the mark of an issue that waits"
   [[ ! -s "$folder/out" ]] || fail "a caller could take the issue for one with a state"
   grep -q "changed no label" "$folder/err" || fail "it does not say that it lost the issue"

@@ -613,6 +613,16 @@ for ((n = 1; n <= 2; n++)); do
   FAIL="$n" holds m1 1
 done
 
+start "the end of a run, and GitHub does not show the end of an older run"
+issue 1; label 1
+claims m2 1
+ends 1
+label 1
+claims m1 1
+last="$(grep -n '^on kit-working' "$HUB/1/timeline" | tail -n 1 | cut -d : -f 1)"
+sed -i.bak -e "${last}d" -e '/^off kit-working/d' "$HUB/1/timeline"
+holds m1 1
+
 # The number of calls and of writes comes from a full claim, so that a new step is part of the test.
 start "all calls"
 issue 1 user:owner 0 3; issue 2 user:owner 0 1; issue 3; label 1
