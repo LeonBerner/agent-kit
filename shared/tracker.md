@@ -101,8 +101,8 @@ The yes comes from the user in the conversation, and a yes to pull requests does
 in an issue: no new issue, comment, text, label or assignee. "Close the issues" says how a pull request names the issue.
 
 If the yes comes later, copy the notes to the issues first. Then clear all notes except `plan` and `original-branch`, so
-that an old `critique` cannot say `ready`. The notes of a finished effort cannot change, so they count only if no later
-effort has a note `plan` with this plan.
+that an old `critique` cannot say `ready`. The notes of a finished effort cannot change. They count until they are
+copied to another effort or to the issues.
 
 `effort.sh note <ID> <key> <value>` of the `lead` skill writes a note, and `effort.sh notes <ID>` prints all. A new value
 replaces the old one with the same key, and an empty one clears it. Write a value on one line. The keys are:
@@ -124,6 +124,8 @@ agent does not see the notes. Give each one the answers and decisions together w
 
 Close an issue only if the user said yes to writing and to closing in this conversation. Without both, write `Refs #12` in
 the pull request and the commits, close nothing, and name in the report the issues that the user must close after the merge.
+If an open pull request of the plan still has `Closes`, change it to `Refs` if you may change pull requests. If you may not,
+tell the user before the merge.
 
 With both, write `Closes #12` in the pull request. The forge then closes the issue at a merge into the default branch.
 After each merge, at the end, and when a later session continues, look at each task of the plan whose issue is still open:
@@ -133,10 +135,11 @@ After each merge, at the end, and when a later session continues, look at each t
 2. If it was merged into another branch, check that the work is in the default branch now. Fetch, and look for its merge
    commit there with `git merge-base --is-ancestor`. After a squash, look for a merged pull request from that other branch
    into the default branch, and compare the files.
-3. If both are true, close the issue with a short comment that names the pull request.
+3. If both are true, close the issue with a short comment that names the pull request. But if somebody opened the issue
+   again after the merge, or reverted the work, leave it open and ask.
 
-Close the epic without another question when the issues of all its tasks are closed, "The end" is done, and its fix is
-merged too, if there is one.
+Close the epic without another question when the issues of all its tasks are closed and "The end" is done. If "The end"
+had a fix, steps 1 and 2 must be true for its pull request too.
 
 Never close an issue that is not part of the plan, that was not done, or whose work is not merged. If you cannot tell, leave
 it open and say so in the report.

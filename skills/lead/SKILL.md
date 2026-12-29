@@ -74,7 +74,8 @@ Another session can work on this plan at the same time. So find the ID of the ef
    the plan, in the comments, and in the notes of each effort whose note `plan` names this plan. For a markdown plan, look
    also in its copy on `chore/<effort>-plan`, on each task branch and in each worktree, with the uncommitted changes.
    Take also the ID of an effort that is not finished and whose note `plan` names this plan, even if it has no task yet.
-   An effort without a task has all open tasks of the plan. If more than one ID fits, do steps 3 and 4 for each, but resume only one.
+   An effort without a task has all open tasks of the plan. If more than one ID fits, do steps 3 and 4 for each, and
+   continue with the newest one that `resume` allows. Leave the tasks alone of each one that it refuses with code 5.
 2. If there is none, take one from `effort.sh list` only if its file
    `${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit/<ID>` names a worktree of such a task, or if the user confirms it. The
    same project folder or a similar name proves nothing.
@@ -87,8 +88,8 @@ Another session can work on this plan at the same time. So find the ID of the ef
    the old one under "Kept", unless it is finished, and do not remove its things.
 5. Write the notes `plan` and `original-branch` if one is missing in the effort, resumed or new. A new effort that takes
    over an older one also takes over its original branch, and not the present one. The original branch is in the notes, or
-   beside the tasks in the plan or in a comment. If nothing records it and no branch of the effort exists yet, use the
-   present branch. If one exists, ask the user.
+   beside the tasks in the plan or in a comment. If nothing records it, use the present branch,
+   unless the effort made that branch. Only then ask the user.
 
 - Continue a branch that has work, and do not start the task again. Uncommitted changes belong to the effort only on an
   unfinished branch that it made: of a task before its commit in step 7, of the plan before its commit, or
@@ -103,7 +104,7 @@ Another session can work on this plan at the same time. So find the ID of the ef
 - Give a new `implementer` what step 3 of "For each task" says, the diff that exists, and the list of test files from the
   record, if there is one. Say that these files must not change. It finishes the task, and then you continue with step 4.
 - Do not build, review or critique a finished task again.
-- If a finished task still has an open issue, ask as in step 5 of "Before the first task", and follow "Close the issues" in
+- If a finished task or the epic still has an open issue, ask as in step 5 of "Before the first task", and follow "Close the issues" in
   `shared/tracker.md`. If nothing else is left, begin no new effort for this.
 
 ## The gate: do not start with holes
@@ -186,7 +187,7 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
    found".
 6. **Fix.** Send the findings to the same `implementer`, word for word. A finding about a test of the test writer goes to
    the `test-writer` first. Each blocker needs a fix, or evidence that the finding is wrong. Improvements are
-   optional, but report the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
+   optional, but record the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
    Start a new `reviewer` for the fix only if the fix changes a "read closely" area, or changes behavior beyond the
    finding, or if the implementer rejected a blocker. Give it the full diff, the diff between the two snapshots, and each
    earlier finding with the answer of the implementer. If the mode is not `off`, give it the sentence about "To prove" too.
