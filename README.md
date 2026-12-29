@@ -346,6 +346,18 @@ work in Codex, because Codex does not support such a question from a hook.
 OpenCode needs an adapter that does not exist yet. Do not point OpenCode at `agents/`, because OpenCode 1.19.4 then
 rejects its whole config.
 
+## The folder .tsune
+
+The folder `.tsune` sets up how [Tsune](https://tsune.dev/) runs a job on this repo. It is for work on the kit, so you do
+not need it to use the plugin.
+
+- `pipelines/default.yaml` puts one step, `develop`, in the place of the step `implement`.
+- `agents/developer.md` has the instructions for that step, such as which checks to run.
+- `skills/commit-messages/SKILL.md` says what a commit message in this repo reports about the checks.
+
+The step also uses the skills `implement`, `tests`, `writing` and `commit`. A job takes them from the `~/.tsune` of the
+person who runs it, and fails without them.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
