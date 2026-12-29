@@ -81,6 +81,12 @@ The attention of a person is the scarcest thing in the plan, so say where it mus
   much else builds on, and all that nobody can undo.
 - **Check the result:** the requirement is clear, and the tests would catch a mistake.
 
+A separate test writer works before the implementer on a task that changes behavior in a "read closely" area, and on a
+risky bug fix. A bug fix is risky if it is in such an area, or if the bug came back after an earlier fix. The test writer
+knows only the plan and the project, so give each of these tasks a line `Interface:`. It names the function, the route or
+the command that the tests call, its input and its results, also for a refusal or an error. If the user did not decide it,
+propose one and ask.
+
 ## Critique
 
 You cannot see your own blind spots, so let somebody else look. Start a new `critic` subagent before you ask the user to
@@ -126,6 +132,7 @@ For a prototype, give the branch and the commit, never the link to a Claude arti
 - Depends on: nothing
 - Change: what will be different, and where
 - Attention: read closely, or check the result
+- Interface: only for a task that gets a test writer. What the tests call, its input and its results
 - Review: what the person looks at or runs, and what they should see
 
 ## Risks
