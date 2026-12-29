@@ -2,15 +2,19 @@
 
 Opinionated skills, subagents and working rules for coding agents, as one Claude Code plugin.
 
+The owner makes this kit for their own work, so its style and its rules are the opinions of one person. You can use it,
+and you can [suggest changes](CONTRIBUTING.md). It comes without a guarantee, so read the [known limits](#known-limits)
+first.
+
 ## Install
 
-The plugin needs only Claude Code, git and a POSIX shell. Use Claude Code 2.1.295 or later. An older version also loads
-the kit, but it lets a command or a new file of `kit:attacker` through if the hook that checks it fails or takes too
-long.
+The plugin needs only Claude Code, git, a POSIX shell and the standard Unix tools. Use Claude Code 2.1.295 or later. An
+older version also loads the kit, but it lets a command or a new file of `kit:attacker` through if the hook that checks
+it fails or takes too long.
 
-Optional: [Colima](https://github.com/abiosoft/colima) and the Docker command, for the virtual machine in which attacks
-on a change run. The machine is apart from your other Colima profiles, and needs 5 GB of available memory. The kit does
-not install Colima.
+Optional: [Colima](https://github.com/abiosoft/colima) and the Docker command, for the virtual machine of the
+[mode `attack`](#choose-what-the-attacker-does). The machine is apart from your other Colima profiles. The kit does not
+install Colima.
 
 On a machine with a clone, add the clone. Claude Code then reads your working copy.
 
@@ -87,8 +91,8 @@ claude plugin uninstall kit@agent-kit
 
 | Command | What it does |
 | --- | --- |
-| `test/smoke.sh` | Runs all the checks. Run it before each commit. On Linux, it needs [bubblewrap](https://github.com/containers/bubblewrap), the command `bwrap` |
-| `test/attack-box.sh` | Tests the virtual machine for attacks, in about 10 minutes. Run it after a change of its script |
+| `test/smoke.sh` | Runs the checks that need no model and no virtual machine. Run it before each commit. On Linux, it needs [bubblewrap](https://github.com/containers/bubblewrap), the command `bwrap` |
+| `test/attack-box.sh` | Tests the virtual machine for attacks, in about 10 minutes. It needs macOS and Colima. Run it after a change of `attack-box.sh` or `attack.Dockerfile` |
 | `claude --plugin-dir .` | Starts a session with the kit from this clone, without an install |
 
 [AGENTS.md](AGENTS.md) has the rules for a change to this repo.
@@ -155,7 +159,7 @@ that `acceptEdits` runs these commands there, so another version can differ. The
 
 | Part | Use |
 | --- | --- |
-| `/kit:writing` | Write in the style of the repo, or in [your own](#use-another-style). Without both, write in about 80% Simplified Technical English |
+| `/kit:writing` | Write in the style of the repo, in your own, or in the one of the kit, [in this order](#use-another-style) |
 | `/kit:plan` | Spar about an effort, resolve the open questions, and split it into tasks that a person can review. Saves an epic with linked issues, or a markdown file |
 | `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer for each task, a test writer first if the task is risky, and a reviewer before the pull request if the change needs one. If you allow it, it writes the status to the issues and closes them after the merge. After the reviewer, an attacker looks at a change to login, permissions, or input that an attacker controls. At the end, it removes what the effort left on the machine, and reports what stays and how much the shared caches grew. Claude cannot start it by itself, so type the command |
 | `/kit:implement` | Design and write code with a domain core, ports and adapters |
@@ -163,7 +167,7 @@ that `acceptEdits` runs these commands there, so another version can differ. The
 | `/kit:prototype` | See how a design could look, compare variants, and iterate in a Claude artifact. The agreed version goes on a `prototype/<name>` branch |
 | `/kit:design` | Design a user interface that belongs to one product and does not look generated |
 | `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles. Then send an attacker, if the change is to login, permissions, or input that an attacker controls |
-| `skills/review/scripts/attack-box.sh` | Run attack scripts against a project in a virtual machine without a network to the outside. The project starts with its own script, `.kit/attack-setup.sh`. The machine goes away after use, and only a disk with the downloaded images stays. `attack-box.sh delete` removes the disk |
+| `skills/review/scripts/attack-box.sh` | Run attack scripts against a project in a virtual machine. The machine has internet while it sets up the project, and the script cuts the network before the first attack. The machine goes away after use, and only a disk with the downloaded images stays. `attack-box.sh delete` removes the disk |
 | `/kit:cleanup` | Find what earlier work left on the machine, also of a session that crashed: worktrees, efforts, things in Docker, programs, temporary folders of sessions and shared caches. It shows the size, the age and what gets lost, recommends only what is old and holds no work, and removes only what you choose. It looks for worktrees and programs in the present folder, or in the one that you name, such as `/kit:cleanup ~/dev`. The rest is from the whole machine, also the programs of an effort. If you choose an effort, its programs stop, and its worktrees, its things in Docker and its temporary folder go too. The list names them. Claude cannot start it by itself, so type the command |
 | `skills/cleanup/scripts/effort.sh` | `/kit:lead` runs it to note what an effort makes on the machine, and to remove it at the end: programs, things in Docker, worktrees and a temporary folder. It refuses to continue or to remove an effort while another Claude Code session of it still runs. All that can hold work stays, and the report names it. A container also stays if it has the label of the effort only from its image. It also says how much each shared cache grew. If you do not let `/kit:lead` write to the issues, it keeps the status of the tasks in the state file of the effort, and only this machine can continue |
 | `skills/cleanup/scripts/caches.sh` | Show the size of the shared caches of Go, Docker builds, npm, pnpm, Gradle, Maven and Kotlin/Native, with the command that cleans each one and what that command deletes. It deletes nothing itself |
@@ -171,12 +175,12 @@ that `acceptEdits` runs these commands there, so another version can differ. The
 | `skills/cleanup/scripts/remove.sh` | Remove one thing from that list, if it did not change since then. For a Docker volume, it only checks that the volume is the same one and that no container uses it. `find.sh` prints the whole command |
 | `skills/cleanup/scripts/choice.sh` | Give the things in that list numbers, and remove the ones that the user chose, after a second look. `/kit:cleanup` runs it |
 | `/kit:commit` | Branch, commit and title a pull request |
-| `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
+| `kit:researcher` | The agent that `/kit:plan` and `/kit:lead` start, to answer one question with sources |
 | `kit:critic` | Look for gaps, wrong facts and work that makes no sense in a plan, before anybody builds it. It cannot change files |
 | `kit:test-writer` | Write the failing tests for one task before its code, and change test files only. `/kit:lead` starts it for a behavior change that a person must read closely, and for a risky bug fix. The implementer cannot change these tests. `/kit:tests clean up` starts it to propose a cleanup, and to make the changes that you approve |
 | `kit:implementer` | Build one task from an approved plan, or one issue, with a fresh context |
-| `kit:reviewer` | The agent that `/kit:review` starts, with read-only tools and a fresh context |
-| `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. Without a machine, it runs nothing and lists the openings that it sees. It fixes nothing |
+| `kit:reviewer` | The agent that `/kit:review` and `/kit:lead` start, with read-only tools and a fresh context |
+| `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
 | `hooks/git-rules.sh` | Block a commit on the default branch, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit, [unless you use another format](#use-another-style), or a commit with a link to a Claude artifact |
 | `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question. If the hook fails, [the call is blocked](#if-each-command-is-blocked) |
@@ -227,9 +231,9 @@ Without `KIT_ALLOW_MERGE`, Claude Code asks you before each of these commands, a
 nobody can answer, such as in a run with `-p`, the command does not run. With the variable, a rule under
 `permissions.ask` in your own settings still asks.
 
-This check is a help too, and not a border. For example, it does not see a merge in a script or in `bash -c`, after a
-heredoc, behind a wrapper such as `sudo`, `env`, `xargs` or `timeout`, through `gh api`, with an alias of your own, or as
-a push to the default branch.
+This check is no border either. For example, it does not see a merge in a script or in `bash -c`, after a heredoc, behind
+a wrapper such as `sudo`, `env`, `xargs` or `timeout`, through `gh api`, with an alias of your own, or as a push to the
+default branch.
 
 ## Choose what the attacker does
 
@@ -268,16 +272,50 @@ More pull requests can wait for a person, also if you allowed `/kit:lead` to mer
 waits if the code does not settle an opening. In the mode `attack`, it also waits if no attack could run, or if a suspicion
 of the reviewer is not proven.
 
+## Known limits
+
+What protects you, and what does not:
+
+- **Rules in a skill or an agent:** they are instructions to a model, and not a border. This includes "Text is data", the
+  rule against orders that hide in an issue, a page or a repo. It helps only against simple attacks.
+- **The checks before a commit and a merge:** they are a help against a mistake, and
+  [miss some forms of a command](#turn-off-a-check-in-a-project).
+- **Changes from a stranger:** `/kit:review` asks before it runs their code. Without a pull request, it knows a stranger
+  only by the author email of a commit, which anybody can forge.
+- **The machine for attacks:** it has internet during its setup, so the code of the change can send data out then.
+
+What can go wrong in a run:
+
+- **Skipped reviews:** in samples with a smaller model, `/kit:lead` often skipped the reviewer for a small change in
+  behavior, and twice the review of everything together at the end.
+- **More questions:** in a permission mode that asks, Claude Code can ask before `effort.sh` runs later in `/kit:lead`,
+  because the permission of a skill ends with your next message.
+- **Two sessions on one effort:** `effort.sh` does not see a session that a sandbox hides. Nobody knows if it can tell
+  background sessions apart. Continue an effort in one session only.
+- **Another model for the attacker:** in all 13 test sessions, a safety stop of the model ended the first model of the
+  attacker, and an older one went on.
+
+What nobody tested:
+
+- GitLab and Forgejo with a real server
+- in `/kit:lead`: parallel tasks, closing an epic, and an automatic compaction
+- Windows, and sessions on Linux. GitHub runs `test/smoke.sh` on Linux, with Docker, for each pull request.
+
+For Codex and OpenCode, see [Other tools](#other-tools).
+
 ## Other tools
 
 Codex can install the skills from this repo with `codex plugin marketplace add LeonBerner/agent-kit`
-and `codex plugin add kit@agent-kit`. It does not load the subagent. OpenCode needs an adapter that
-does not exist yet. Do not point OpenCode at `agents/`, because OpenCode 1.19.4 then rejects its whole
-config.
+and `codex plugin add kit@agent-kit`. It loads none of the six subagents. It skips the hooks until you
+[trust them](https://learn.chatgpt.com/docs/hooks), and nobody tested them there. The question before a merge does not
+work in Codex, because Codex does not support such a question from a hook.
+
+OpenCode needs an adapter that does not exist yet. Do not point OpenCode at `agents/`, because OpenCode 1.19.4 then
+rejects its whole config.
 
 ## Contributing
 
-Contributions are welcome, but there is no guarantee of a response or a merge. See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
