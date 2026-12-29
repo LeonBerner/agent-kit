@@ -10,11 +10,12 @@ Another session can work on this plan at the same time. So find the ID of the ef
 
 1. Take only an ID that stands beside a task that you continue, or beside the done tasks if only "The end" is left. Look
    in the plan, in the comments, and in the notes of each effort whose note `plan` names this plan. For a markdown plan,
-   look also in its copy on `chore/<effort>-plan`, on each task branch and in each worktree, with the uncommitted
-   changes. Take also the ID of an effort that is not finished and whose note `plan` names this plan, even if it has no
-   task yet. An effort without a task has all open tasks of the plan. If more than one ID fits, do steps 3 and 4 for
-   each, and continue with the newest one that `resume` allows. Leave the tasks alone of each one that it refuses with
-   code 5.
+   look also in its copy on `chore/<effort>-plan`, on `chore/<effort>-fix` and `chore/<effort>-end`, on each task branch
+   and in each worktree, with the uncommitted changes. "Branches" in `effort.md` says which other names these can have.
+   If the plan or one of the copies has "The end: done", the effort reached "The end". Take also the ID of an effort
+   that is not finished and whose note `plan` names this plan, even if it has no task yet. An effort without a task has
+   all open tasks of the plan. If more than one ID fits, do steps 3 and 4 for each, and continue with the newest one
+   that `resume` allows. Leave the tasks alone of each one that it refuses with code 5.
 2. If there is none, take one from `effort.sh list` only if its file
    `${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit/<ID>` names a worktree of such a task, or if the user confirms it.
    The same project folder or a similar name proves nothing.
@@ -32,8 +33,8 @@ Another session can work on this plan at the same time. So find the ID of the ef
 
 - Continue a branch that has work, and do not start the task again. Uncommitted changes belong to the effort only on an
   unfinished branch that it made: of a task before its commit in step 7, of the plan before its commit, or
-  `chore/<effort>-combined` and `chore/<effort>-fix` of "The end" before theirs. All others belong to the user, also on
-  the branch of a finished task. If you cannot tell, ask before you touch them.
+  `chore/<effort>-combined`, `chore/<effort>-fix` and `chore/<effort>-end` of "The end" before theirs. All others belong
+  to the user, also on the branch of a finished task. If you cannot tell, ask before you touch them.
 - If a branch or a pull request that you take over, build on or combine is from outside, follow "Ask before you run a
   change from outside" in the `review` skill before you check it out, start an agent on it or run a check. After a yes,
   give each agent the same copies and names as the `reviewer`. After a no, leave the task and report it.
@@ -43,6 +44,8 @@ Another session can work on this plan at the same time. So find the ID of the ef
 - Give a new `implementer` what step 3 of "For each task" says, the diff that exists, and the list of test files from
   the record, if there is one. Say that these files must not change. It finishes the task, and then you continue with
   step 4.
+- A task that is not finished still needs all steps from step 4 on, also if its code is complete. So decide in step 5 if
+  it needs a `reviewer`, as for a new task. In doubt, no earlier review counts.
 - Do not build, review or critique a finished task again.
 - If a finished task or the epic still has an open issue, ask as in step 5 of "Before the first task", and follow "Close
   the issues" in `shared/tracker.md`. If nothing else is left, begin no new effort for this.

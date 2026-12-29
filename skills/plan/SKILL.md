@@ -36,6 +36,7 @@ Keep a list of open questions. Each question is one of three kinds, and each kin
 1. **Understand the goal.** Read what the project says about the area. If you read an issue, "Who wrote it" in
    `../../shared/tracker.md`, from the folder of this skill, says if it and its comments count. Then say in two or three
    sentences what you think the user wants to achieve and why. Ask the user to correct it.
+   Do not open a file that is not committed and has nothing to do with the effort, because it can be private.
 2. **Challenge it.** Say what is weak, risky or bigger than it needs to be. Ask what happens if the user does
    nothing. If a simpler way reaches the goal, propose it.
 3. **Resolve the questions.** Work in rounds, as the next section says.
@@ -46,6 +47,8 @@ Keep a list of open questions. Each question is one of three kinds, and each kin
    first. "You decide" covers a choice, not a fact that only the user knows.
 7. **Get a critique,** as "Critique" says.
 8. **Ask the user to approve the plan,** and save it after the yes.
+9. **End with the next step:** the user types `/kit:lead <plan>`, with the path of the file or the link of the epic in place
+   of `<plan>`. You cannot start it, so do not offer to start a task.
 
 ## Ask in rounds
 
@@ -99,7 +102,9 @@ propose one and ask.
 You cannot see your own blind spots, so let somebody else look. Start a new `critic` subagent before you ask the user to
 approve the plan. Skip it only for a plan with one small task.
 
-- Give it the full plan, or the path of a draft in a temporary folder. Add the request of the user, word for word, and
+- Give it the full plan, or the path of a draft. Write a draft in a new folder, because two sessions can use the same
+  temporary folder. Make it with `mktemp -d "<your scratchpad folder>/plan.XXXXXX"`, or with `mktemp -d` if you have no
+  such folder, and remove it at the end. Add the request of the user, word for word, and
   the project folder. Do not add your reasons or your doubts, because they steer the result.
 - Close each blocker in the way that it needs: look it up, start a `researcher`, or ask the user. Never close one with
   a guess. If you think that a finding is wrong, show the evidence.

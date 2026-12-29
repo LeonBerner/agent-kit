@@ -21,3 +21,5 @@ look for a format of titles and a style of text, and which one wins. Read it bef
    - Write it in the style that applies.
 7. Use the same format for the title of a pull request, unless the project or the user has another one for it. A squash
    merge makes it the commit title.
+8. Never create a thing on a git host as a test, such as a pull request with the body "x", because other people see it. To
+   find out if the access works, only read, such as with `gh repo view`.
