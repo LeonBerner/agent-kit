@@ -8,7 +8,7 @@
 # and what gets lost. A tab is between the fields. A cache that does not exist has no line. For Maven, only the default
 # folder counts. The exit code is 0, also if a tool is missing.
 #
-# The command names the path, so that it also cleans the same cache in a shell with other settings.
+# The command names the path or the Docker, so that it also cleans the same cache in a shell with other settings.
 set -eu
 
 export LC_ALL=C
@@ -141,8 +141,9 @@ docker_build() {
   where=
   if [ -n "${DOCKER_HOST:-}" ]; then
     where="DOCKER_HOST=$(quote "$DOCKER_HOST") "
-  elif [ -n "${DOCKER_CONTEXT:-}" ]; then
-    where="DOCKER_CONTEXT=$(quote "$DOCKER_CONTEXT") "
+  else
+    context="$(docker context show 2>/dev/null </dev/null)" || context=
+    [ -z "$context" ] || where="DOCKER_HOST= DOCKER_CONTEXT=$(quote "$context") "
   fi
   # Without the setting, the command cleans the builder that the user chose, which can have another cache. A filter by
   # age would leave what an effort added today.

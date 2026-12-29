@@ -979,6 +979,24 @@ END
   expect_line "cache${tab}docker-build${tab}-${tab}500$tab$command" "a size that begin did not know"
 }
 
+the_build_cache_command_names_the_docker_context() {
+  mkdir "$work/fake"
+  cat >"$work/fake/docker" <<'END'
+#!/bin/sh
+case "$*" in
+  version*) echo 29.0.0 ;;
+  "context show") echo "it's mine" ;;
+  "system df"*) printf 'Build Cache\t512kB\n' ;;
+esac
+END
+  chmod +x "$work/fake/docker"
+  unset DOCKER_HOST
+  local command="DOCKER_HOST= DOCKER_CONTEXT='it'\\''s mine' DOCKER_BUILDKIT=0 docker builder prune --all --force"
+  PATH="$work/fake:$PATH" begin context || return 0
+  PATH="$work/fake:$PATH" effort remove "$id"
+  expect_line "cache${tab}docker-build${tab}500${tab}500$tab$command" "the context"
+}
+
 docker_exists() {
   "$docker" "$1" inspect "$2" >/dev/null 2>&1
 }
@@ -1085,6 +1103,34 @@ remove_takes_the_docker_things_of_the_effort() {
   expect_last finished
 }
 
+a_container_with_the_label_from_its_image_stays() {
+  begin "$tag-image" || return 0
+  local label="kit.test=$tag" name image="$id-app:test" project="$id-web"
+  {
+    "$docker" create --label "$label" --name "source-$tag" "$base" true
+    "$docker" commit --change "LABEL $label kit.effort=$id" "source-$tag" "$image"
+    "$docker" commit --change "LABEL $label com.docker.compose.project=$project" "source-$tag" "$project-app:test"
+    "$docker" rm "source-$tag"
+    "$docker" run -d --name "$id-server" "$image" sleep 600
+    "$docker" run -d --name "own-$tag" -v /data "$image" sleep 600
+    "$docker" create --name "own-web-$tag" "$project-app:test" true
+    # Here the label is not from the image.
+    "$docker" create --label "$label" --label "kit.effort=$id" --name "labeled-$tag" "$base" true
+  } >"$work/setup" 2>&1 || fail "Docker could not make the sample: $(tail -n 5 "$work/setup")"
+  effort_with_docker remove "$id"
+  expect_code 0 remove
+  for name in "$id-server" "labeled-$tag"; do
+    expect_report removed container "$name"
+    ! docker_exists container "$name" || wrong "the container $name is still there"
+  done
+  for name in "own-$tag" "own-web-$tag"; do
+    expect_report kept container "$name"
+    docker_exists container "$name" || wrong "the container $name is gone"
+  done
+  expect_report kept compose "$project"
+  expect_last kept
+}
+
 # --- Run ---
 
 # Usage: run <test>. Gives the test its own folder, project and efforts.
@@ -1136,6 +1182,7 @@ tests=(
   remove_reports_the_growth_of_the_caches
   a_cache_that_its_tool_does_not_name_is_unknown
   the_build_cache_of_docker_is_reported
+  the_build_cache_command_names_the_docker_context
 )
 
 # These run at the same time. Each one has a process group of its own, so that the end can stop all of it.
@@ -1160,6 +1207,7 @@ else
   if "$docker" version --format '{{.Server.Version}}' >/dev/null 2>&1; then
     docker_runs=1
     run remove_takes_the_docker_things_of_the_effort
+    run a_container_with_the_label_from_its_image_stays
   else
     echo "not tested: the things in Docker, because Docker does not run"
   fi

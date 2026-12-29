@@ -13,6 +13,11 @@
 # the ID. All other things belong in the folder of the effort or in a worktree that it noted and marked. The mark is the
 # file kit-effort in the git folder of the worktree, because somebody else can use the same path later.
 #
+# A container takes over the labels of its image. If the image has the same label, remove takes the container only if
+# its name starts with the ID, and otherwise names it as kept. An image takes over the labels of the image in its FROM
+# line too, and remove cannot see this. So it also removes an image that somebody built from one of the effort, if no
+# container uses it.
+#
 # stdout has a tab between the fields of a line, and messages for a person go to stderr. The state file has a line for
 # each value, also with a tab, and keeps the lines that this script does not know.
 #
@@ -225,8 +230,12 @@ remove_docker_thing() {
 
 # Usage: remove_docker_list <kind>, with the lines of list_docker on stdin
 remove_docker_list() {
-  while read -r list_thing list_name; do
-    [ -z "$list_thing" ] || remove_docker_thing "$1" "$list_thing" "$list_name"
+  while read -r list_thing list_name list_doubt; do
+    if [ -n "$list_doubt" ]; then
+      kept "$1" "$list_name" "its image has the label of the effort too, or is gone, so it is unclear who made it"
+    elif [ -n "$list_thing" ]; then
+      remove_docker_thing "$1" "$list_thing" "$list_name"
+    fi
   done
 }
 

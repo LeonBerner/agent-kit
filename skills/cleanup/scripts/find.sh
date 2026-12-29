@@ -6,7 +6,8 @@
 #   find.sh [--session <temporary folder>] [<folder>]
 #
 # It looks at the project of the folder and at all projects below it, but not in the known dependency folders. Without a
-# folder, it takes the present one. Efforts, sessions, things in Docker and caches are always those of the whole machine.
+# folder, it takes the present one. Efforts with their programs, sessions, things in Docker and caches are always those
+# of the whole machine.
 # A session has a temporary folder for its scratchpad and one for its background tasks. --session names the first one, or
 # a folder in it, and leaves it out. Without it, the scratchpad of the present session can be in the list. The second one
 # is left out if CLAUDE_CODE_SESSION_ID has the ID of the session.
@@ -20,10 +21,13 @@
 #   age-unknown   an image that no container uses
 #   cache         a cache that all projects share, from caches.sh
 #
-# stderr has the reasons and what gets lost. The commands can run later. Most of them go through remove.sh, which refuses
-# if the leftover changed after the list. Its header says what it compares and what it cannot see. For a stopped
-# container, the command only checks that it is the same one and does not run. The commands for running containers and
-# for caches check nothing about later changes. No command deletes a branch.
+# stderr has the reasons and what gets lost. For an effort, it also names the worktrees and the things in Docker that the
+# command removes. An effort has no command if Docker does not answer.
+#
+# The commands can run later. Most of them go through remove.sh, which refuses if the leftover changed after the list.
+# Its header says what it compares and what it cannot see. For a stopped container, the command only checks that it is
+# the same one and does not run. The commands for running containers and for caches check nothing about later changes.
+# No command deletes a branch.
 #
 # Exit codes: 0 it worked, also if Docker does not run. 1 an error, and the list is not complete. 2 wrong arguments, or
 # no such folder.
@@ -145,18 +149,14 @@ read_docker() {
     return 0
   fi
 
-  # The labels come as JSON, because a label can hold a new line.
-  labels='{{json (index LABELS "kit.effort")}}'"$tab"'{{json (index LABELS "com.docker.compose.project")}}'
   container_format="{{.Id}}$tab{{.Name}}$tab{{.State.Status}}$tab{{.Image}}$tab{{.Created}}$tab{{.State.StartedAt}}"
   container_format="$container_format$tab{{.State.FinishedAt}}$tab{{.HostConfig.AutoRemove}}"
-  container_format="$container_format$tab$(printf %s "$labels" | sed 's/LABELS/.Config.Labels/g')"
   if inspect_all container "$container_format" docker ps -aq --no-trunc >"$tmp/list"; then
     mv "$tmp/list" "$tmp/containers"
   else
     docker_failed "could not list its containers" "they and its images are"
   fi
-  if inspect_all volume "{{.Name}}$tab{{.CreatedAt}}$tab$(printf %s "$labels" | sed 's/LABELS/.Labels/g')" \
-    docker volume ls -q >"$tmp/list"; then
+  if inspect_all volume "{{.Name}}$tab{{.CreatedAt}}" docker volume ls -q >"$tmp/list"; then
     mv "$tmp/list" "$tmp/volumes"
   else
     docker_failed "could not list its volumes" "they are"
@@ -179,7 +179,7 @@ read_docker() {
 # Prints a line for each thing in Docker: the group, the kind, the size, the age, the name, a space or an ID, and a note.
 decide_docker() {
   {
-    sed 's/^/N/' "$tmp/known"
+    cat "$tmp"/*.shown 2>/dev/null | sed 's/^/N/'
     for list in docker-sizes containers volumes image-sizes images; do
       [ -f "$tmp/$list" ] || continue
       case "$list" in
@@ -215,15 +215,12 @@ decide_docker() {
       gsub(/[0-9.]/, "", unit)
       return sprintf("%.0f", text * 1000 ^ index("kMGT", unit == "" ? "-" : unit) / 1024)
     }
-    function of_known_effort(    i) {
-      for (i in known) if ($(NF - 1) == "\"" i "\"" || index($NF, "\"" i) == 1) return 1
-      return 0
-    }
-    function line(group, kind, size, age, name, key, note) {
-      print group "\t" kind "\t" size "\t" age "\t" name "\t" key "\t" note
+    # In mawk, a parameter must not have the name of a function, such as "age".
+    function line(group, kind, size, days, name, key, note) {
+      print group "\t" kind "\t" size "\t" days "\t" name "\t" key "\t" note
     }
     { letter = substr($0, 1, 1); $0 = substr($0, 2) }
-    letter == "N" { known[$1] = 1 }
+    letter == "N" { shown[$1] = 1 }
     letter == "D" { sizes[$1, $1 == "container" ? substr($2, 1, 12) : $2] = to_kb($3) }
     letter == "C" {
       used[$4] = 1
@@ -231,8 +228,8 @@ decide_docker() {
       sub(/^\//, "", name)
       size = ("container", substr($1, 1, 12)) in sizes ? sizes["container", substr($1, 1, 12)] : "-"
       if ($3 ~ /^(running|paused|restarting)$/) {
-        # An effort shows its own.
-        if (of_known_effort()) next
+        # The notes on an effort show its own.
+        if ($1 in shown) next
         note = $8 == "true" ? "Docker deletes it with its data as soon as it stops" : "it stops, and its data stays"
         line("maybe-in-use", "container", size, age($6), name, $1, note)
       } else {
@@ -401,7 +398,7 @@ list_effort() {
   id="$1"
   state="$states/$id"
   status="$(values status "$state")"
-  total=0 holds_work='' uses=''
+  total=0 holds_work='' uses='' going=''
   : >"$job_file.trees"
 
   if [ "$status" = finished ]; then
@@ -412,11 +409,13 @@ list_effort() {
     stamp_effort
     last="$state_newest"
     [ -z "$unknown" ] || add_use "it has no command, because $unknown"
+    [ -z "$docker_unknown" ] || holds_work=1
+    printf '%s\n' "$docker_things" | awk '$1 == "container" { print $3 }' >"$job_file.shown"
     if [ -n "$folder_exists" ]; then
       add_measure
       check_use "$folder"
       [ -z "$busy" ] || add_use "$folder: $busy"
-      printf '%s\n' "$seen" >"$job_file.effort"
+      printf '%s\n' "$seen" >"$job_file.folder"
       if ! git_work="$(git_folders_in "$folder" 2>/dev/null)" || [ -n "$git_work" ]; then
         holds_work=1
         say "the effort $id has git repositories or worktrees in its folder $folder"
@@ -436,9 +435,15 @@ list_effort() {
       say "the effort $id: it is unclear who made $noted, so 'effort.sh remove' keeps it"
       continue
     fi
-    printf '%s\n' "$seen" >>"$job_file.effort"
+    printf '%s\n' "$seen" >>"$job_file.folder"
     judge_tree "$noted"
-    [ -z "$reasons" ] || holds_work=1
+    if [ -n "$reasons" ]; then
+      holds_work=1
+    # A program does not count here, because "effort.sh remove" can stop it first.
+    elif [ ! -e "$git_dir/locked" ]; then
+      # As git names it in the line of the worktree.
+      going="$going  $(printf %s "$(cd "$noted" && pwd -P)" | tr '[:cntrl:]' '?')$new_line"
+    fi
     [ -z "$in_use" ] || add_use "$noted: $in_use"
     # A worktree in the folder of the effort counts already.
     case "$noted" in "$folder"/*) size=0 ;; esac
@@ -451,6 +456,10 @@ list_effort() {
   fi
   [ "$status" != finished ] || return 0
 
+  if [ -n "$going" ] && [ -n "$effort_stamp" ]; then
+    say "the effort $id has these worktrees, and its command removes them:"
+    printf %s "$going" >&2
+  fi
   if [ -n "$docker_things" ]; then
     say "the effort $id has these things in Docker, and its command deletes them:"
     printf '%s\n' "$docker_things" | awk '{ print "  " $1 " " $2 ($1 == "container" ? " (" $4 ")" : "") }' >&2
@@ -477,12 +486,10 @@ list_effort() {
 }
 
 list_efforts() {
-  : >"$tmp/known"
   for effort in "$states"/kit-*; do
     [ -f "$effort" ] || continue
     effort="${effort##*/}"
     case "$effort" in *[!a-z0-9-]*) continue ;; esac
-    [ "$(values status "$states/$effort")" = finished ] || printf '%s\n' "$effort" >>"$tmp/known"
     start_job list_effort "$effort"
   done
   finish_jobs
@@ -540,9 +547,7 @@ list_sessions() {
 decide_leftover_programs() {
   awk -v self="$$" -v shared_names="$shared_programs" "$program_rules"'
     kind == "F" { folders[++folder_count] = $0 }
-    kind == "E" { effort_folders[++effort_count] = $0 }
     function in_folders(pid,    i) {
-      for (i = 1; i <= effort_count; i++) if (inside(cwd[pid], effort_folders[i])) return 0
       for (i = 1; i <= folder_count; i++) if (inside(cwd[pid], folders[i])) return 1
       return 0
     }
@@ -569,7 +574,6 @@ list_leftover_programs() {
       [ -z "$sessions" ] || seen_line "$sessions"
       cat "$tmp"/*.folder 2>/dev/null || true
     } | sed '/^$/d; s/\/$//; s/^/F/'
-    { cat "$tmp"/*.effort 2>/dev/null || true; } | sed '/^$/d; s/^/E/'
     print_programs
   } | decide_leftover_programs >"$tmp/programs"
   while IFS="$tab" read -r pid note text; do
