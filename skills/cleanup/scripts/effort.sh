@@ -18,6 +18,12 @@
 # line too, and remove cannot see this. So it also removes an image that somebody built from one of the effort, if no
 # container uses it.
 #
+# begin and resume note the session of Claude Code that runs them in the state file, as "owner <process ID> <start>".
+# The session is the nearest program above the script with the name claude. While it runs, resume and remove refuse the
+# effort from everywhere else. If there is no such program, such as in CI, begin and resume note nothing and say so, and
+# then this check refuses nobody. worktree and made do not check the session. If a sandbox hides the other session, the
+# script takes it for ended.
+#
 # stdout has a tab between the fields of a line, and messages for a person go to stderr. The state file has a line for
 # each value, also with a tab, and keeps the lines that this script does not know.
 #
@@ -29,7 +35,9 @@
 # command. KB before is "-" if begin could not measure the cache.
 #
 # Exit codes: 0 it worked, also if something stayed. 1 an error. 2 wrong arguments. 3 no effort has this ID. 4 the
-# effort is finished. 5 the path exists already, or it has a worktree that is not of this effort.
+# effort is finished. 5 from worktree and made: the path exists already, or it has a worktree that is not of this
+# effort. 5 from resume and remove: another session of the effort still runs, or ps does not work, so this is unknown.
+# Then nothing changed.
 set -eu
 
 # In other locales, [a-z] can match uppercase letters.
@@ -64,6 +72,24 @@ set_status() {
 
 refuse_finished() {
   [ "$(values status "$state")" != finished ] || die 4 "the effort $id is finished. Start a new one with 'begin'"
+}
+
+refuse_other_session() {
+  check_session
+  [ -z "$other_session" ] || die 5 "nothing changed in the effort $id, because $other_session"
+}
+
+# Notes the session that runs this script as the only owner of the effort.
+note_session() {
+  {
+    sed "/^owner$tab/d" "$state"
+    if present_session="$(own_session)"; then
+      printf 'owner\t%s\n' "$present_session"
+    else
+      say "found no program with the name claude above this one, so nothing protects the effort $id from another session"
+    fi
+  } >"$states/.$id.$$"
+  mv "$states/.$id.$$" "$state"
 }
 
 print_effort() {
@@ -417,6 +443,7 @@ begin() {
   folder="${temporary%/}/$id"
   # The file comes first, so that an interrupted start leaves no folder that nobody knows.
   printf 'id\t%s\nstatus\trunning\nproject\t%s\nfolder\t%s\n' "$id" "$project" "$folder" >"$state"
+  note_session
   mkdir "$folder"
   # The ID comes first, because the caches can take some seconds.
   print_effort
@@ -426,6 +453,8 @@ begin() {
 resume() {
   find_effort "$1"
   refuse_finished
+  refuse_other_session
+  note_session
   folder="$(values folder "$state")"
   mkdir -p "$folder"
   set_status running
@@ -492,6 +521,7 @@ remove() {
     printf 'status\tfinished\n'
     return 0
   fi
+  refuse_other_session
   folder="$(values folder "$state")"
   forget_git_environment
   # This script must not count as a program that works in a worktree.

@@ -572,7 +572,65 @@ stamp_effort() {
   [ -n "$unknown" ] || effort_stamp="$state_stamp.$docker_stamp.$folder_stamp"
 }
 
-# Prints when a program started, because the system can give its process ID to another one later.
+# Prints a value for the start of a program, because the system can give its process ID to another one later. Prints
+# nothing if the program ended, also if its parent did not ask for the result yet.
 program_start() {
-  ps -o lstart= -p "$1" | sed 's/^ *//; s/ *$//'
+  if [ -r /proc/self/stat ]; then
+    # On Linux, the date that ps prints can change when somebody sets the clock. This is the time since the boot. The
+    # name of the program is in brackets, and can hold spaces, brackets and new lines.
+    cat "/proc/$1/stat" 2>/dev/null | tr '\n' ' ' | sed 's/.*) //' |
+      awk -v boot="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)" '$1 !~ /[ZX]/ && $20 != "" { print $20, boot }'
+  else
+    TZ=UTC0 ps -o stat= -o lstart= -p "$1" 2>/dev/null |
+      awk '$1 !~ /Z/ { sub(/^ *[^ ]+ +/, ""); sub(/ +$/, ""); print }'
+  fi
+}
+
+# --- The session of an effort ---
+
+# Prints the process ID of this script and of each program above it, the nearest first. Fails if ps does not work.
+programs_above() {
+  ps -A -o pid= -o ppid= 2>/dev/null | awk -v pid="$$" '
+    { parent[$1] = $2 }
+    END {
+      if (!(pid in parent)) exit 1
+      for (; (pid in parent) && !seen[pid]++; pid = parent[pid]) print pid
+    }'
+}
+
+# Prints the process ID and the start of the session of Claude Code that runs this script, with a tab between them.
+# Fails if there is none.
+own_session() {
+  for above in $(programs_above); do
+    # Each of the two names can be another one, such as the version of Claude Code.
+    program_name="$(ps -ww -o ucomm= -p "$above" | sed 's/ *$//')"
+    program_command="$(ps -ww -o args= -p "$above")"
+    program_command="${program_command%% *}"
+    [ "$program_name" = claude ] || [ "${program_command##*/}" = claude ] || continue
+    above_start="$(program_start "$above")"
+    [ -n "$above_start" ] || return 1
+    printf '%s\t%s\n' "$above" "$above_start"
+    return 0
+  done
+  return 1
+}
+
+# Sets other_session to why another session can still use the effort and what to do, or to nothing. It needs state. It
+# sends no signal to test the program, because a sandbox can refuse that for one that runs.
+check_session() {
+  other_session=
+  noted_session="$(values owner "$state")"
+  [ -n "$noted_session" ] || return 0
+  session_pid="${noted_session%%"$tab"*}"
+  if ! own_programs="$(programs_above)"; then
+    other_session="ps does not work here, so it is unknown if its session of Claude Code still runs, the program \
+$session_pid. Try again where ps works, such as outside of a sandbox"
+    return 0
+  fi
+  session_start="$(program_start "$session_pid")"
+  if [ -n "$session_start" ] && [ "$session_pid$tab$session_start" = "$noted_session" ] &&
+    ! printf '%s\n' "$own_programs" | grep -qxF -- "$session_pid"; then
+    other_session="its session of Claude Code still runs, the program $session_pid. To go on, continue there or \
+close that session"
+  fi
 }

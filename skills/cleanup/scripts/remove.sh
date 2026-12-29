@@ -20,7 +20,8 @@
 #   remove.sh volume <name> <creation>                  removes a Docker volume that no container uses
 #   remove.sh image <name> <ID>                         removes a Docker image that no container uses
 #
-# Exit codes: 0 it is removed, or "effort.sh remove" ran. 1 it is not, and stderr says why. 2 wrong arguments.
+# Exit codes: 0 it is removed, or "effort.sh remove" ran. 1 it is not, and stderr says why. 2 wrong arguments. 5 nothing
+# changed, because another session of the effort still runs, or because this is unknown.
 set -eu
 
 export LC_ALL=C

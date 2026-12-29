@@ -171,6 +171,27 @@ expect "^stopped$tab$sleeper${tab}program$tab$program$tab"
 expect "^removed$tab$old${tab}worktree$tab$work/old$tab"
 program=""
 
+# --- An effort whose session still runs ---
+
+sleep 300 &
+program=$!
+start="$(sh -euc '. "$1"; program_start "$2"' sh "${script%/*}/common.sh" "$program")"
+id=kit-test-000000000000
+mkdir -p "$XDG_STATE_HOME/agent-kit"
+printf '%s\t%s\n' id "$id" status running project "$work/repo" folder "$work/$id" owner "$program$tab$start" \
+  >"$XDG_STATE_HOME/agent-kit/$id"
+run_list
+expect "^[0-9]*${tab}maybe-in-use${tab}effort$tab.*$tab$id${tab}by hand\$"
+effort="$(number_of "$id$tab")"
+run_choice "$effort"
+expect "^skipped$tab$effort${tab}effort$tab$id$tab"
+grep -q "still runs, the program $program" "$work/err" || fail "nothing says that the session of the effort still runs"
+[[ -f "$XDG_STATE_HOME/agent-kit/$id" ]] || fail "the state file of the effort is gone"
+kill "$program"
+wait "$program" 2>/dev/null || true
+program=""
+rm "$XDG_STATE_HOME/agent-kit/$id"
+
 # --- The last search fails, because its folder is gone ---
 
 make_old
