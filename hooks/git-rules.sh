@@ -1,6 +1,6 @@
 #!/bin/sh
 # Claude Code runs this around each Bash command, as the current user. It needs only git and the standard Unix tools.
-#   git-rules.sh branch   before the command: block a commit on the default branch
+#   git-rules.sh branch   before the command: block a commit on the default branch, and a push that changes it
 #   git-rules.sh merge    before the command: let Claude Code ask the user before a merge of a pull request
 #   git-rules.sh title    after the command: report a title that is not a Conventional Commit
 #   git-rules.sh link     after the command: report a commit that holds a link to a Claude artifact, and a commit, a pull
@@ -12,7 +12,7 @@ input="$(cat)"
 case "$1:$input" in
   merge:*merge* | merge:*accept* | merge:*tea*) [ -z "${KIT_ALLOW_MERGE:-}" ] || exit 0 ;;
   merge:*) exit 0 ;;
-  *git*commit* | *gh*pr* | *gh*issue*) ;;
+  branch:*git*push* | *git*commit* | *gh*pr* | *gh*issue*) ;;
   *) exit 0 ;;
 esac
 
@@ -85,18 +85,71 @@ note_switch() {
   branch="${target:-$branch}"
 }
 
+# Reads the words after "push". Sets "remote", and sets "targets" to the branches that the push can change there.
+read_push() {
+  remote=
+  targets=
+  repo=
+  all=
+  refs=
+  while [ $# != 0 ]; do
+    case "$1" in
+      -n | --dry-run | -h | --help) targets= && return 0 ;;
+      --all | --branches | --mirror) all=1 ;;
+      --tags) refs=1 ;;
+      --repo=*) repo="${1#*=}" ;;
+      --repo) repo="${2:-}" && { [ $# = 1 ] || shift; } ;;
+      -o | --push-option | --receive-pack | --exec | --recurse-submodules) [ $# = 1 ] || shift ;;
+      -*) ;;
+      *)
+        if [ -z "$remote" ]; then
+          remote="$1"
+        else
+          refs=1
+          case "$1" in
+            tag) [ $# = 1 ] || shift ;;
+            HEAD | +HEAD | @ | +@) targets="$targets$tab$current" ;;
+            *) target="${1#+}" && target="${target##*:}" && targets="$targets$tab${target#refs/heads/}" ;;
+          esac
+        fi
+        ;;
+    esac
+    shift
+  done
+  [ -n "$refs" ] || targets="$current"
+  [ -z "$all" ] || targets="${default:-"main${tab}master"}"
+  remote="${remote:-${repo:-$(git for-each-ref --format='%(push:remotename)' "refs/heads/$current")}}"
+  # Another remote can be a deploy, which has no pull requests.
+  case "${remote:-origin}" in origin | upstream) ;; *) targets= ;; esac
+}
+
+# Usage: check_branch commit, or check_branch push <the words after "push">
 check_branch() {
-  [ -z "${KIT_ALLOW_DEFAULT_BRANCH:-}" ] && [ "$1" = commit ] && enter || return 0
+  case "$1" in commit | push) ;; *) return 0 ;; esac
+  [ -z "${KIT_ALLOW_DEFAULT_BRANCH:-}" ] && enter || return 0
   git rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
-  # After a switch in another folder, nobody can tell if both folders are in the same worktree.
-  [ -z "$branch" ] || [ "$switched_in" = "$where" ] || return 0
   current="${branch:-$(git branch --show-current)}"
+  # After a switch in another folder, nobody can tell if both folders are in the same worktree.
+  [ -z "$branch" ] || [ "$switched_in" = "$where" ] || current=
+  current="${current:-"$"}"
   default="$(git symbolic-ref -q --short refs/remotes/origin/HEAD)"
-  case "${default#origin/}:$current" in
-    :main | :master) ;;
-    *) [ -n "$current" ] && [ "${default#origin/}" = "$current" ] || return 0 ;;
-  esac
-  block "'$current' is the default branch. Run 'git switch -c <name>' first, then commit."
+  default="${default#origin/}"
+  targets="$current"
+  action="$1"
+  shift
+  [ "$action" = commit ] || read_push "$@"
+  for target in $targets; do
+    case "$default:$target" in
+      :main | :master) ;;
+      *) [ "$default" = "$target" ] || continue ;;
+    esac
+    [ "$action" = push ] ||
+      block "'$target' is the default branch. Run 'git switch -c <name>' first, then commit."
+    # A new repo needs a first push.
+    ! git rev-parse -q --verify "refs/remotes/${remote:-origin}/$target" >/dev/null 2>&1 ||
+      block "This push changes '$target', the default branch. Put the work on another branch, such as with \
+'git switch -c <name>'. Push that branch, and open a pull request."
+  done
 }
 
 # Reads the words of a simple command, and adds what it merges to "merges".
@@ -252,6 +305,7 @@ while IFS= read -r line <&3; do
       while case "${1:-}" in -C) go "${2:-}" ;; -c) ;; *) false ;; esac do shift ${2+2}; done
       case "${1:-}" in
         commit) "$check" commit ;;
+        push) [ "$check" != check_branch ] || check_branch "$@" ;;
         switch | checkout | co) note_switch "$@" ;;
         init) note_switch switch - ;;
       esac

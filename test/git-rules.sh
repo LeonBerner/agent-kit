@@ -266,5 +266,116 @@ done
 KIT_ALLOW_MERGE=1 asks "" "gh pr merge 1"
 KIT_ALLOW_MERGE=1 asks "" "glab mr merge 5"
 
+# A push. The remote "deploy" is no host of pull requests.
+git init -q --bare "$work/remote.git"
+git init -q --bare "$work/upstream.git"
+git init -q --bare "$work/deploy.git"
+git init -q -b main "$work/push"
+cd "$work/push"
+git remote add origin "$work/remote.git"
+git remote add upstream "$work/upstream.git"
+git remote add deploy "$work/deploy.git"
+expect 0 branch "git commit -m x && git push -u origin main"
+git commit -q --allow-empty -m "feat: first"
+expect 0 branch "git push -u origin main"
+expect 0 branch "git push"
+expect 0 branch "git push upstream main"
+git push -q -u origin main 2>/dev/null
+git push -q upstream main 2>/dev/null
+git push -q deploy main 2>/dev/null
+git tag v1
+
+# Each of these changes the default branch, whichever branch is checked out.
+changes_default=("git push origin main" "git push origin HEAD:main" "git push origin :main" "git push origin +main"
+  "git push origin feat/a:refs/heads/main" "git push origin \\\"HEAD:main\\\"" "git push origin +HEAD:refs/heads/main"
+  "git push --delete origin main" "git push origin feat/a main" "git push origin main --tags" "git push --all"
+  "git push origin --branches" "git push --mirror origin" "git push -o ci.skip origin main"
+  "git push --push-option ci.skip origin main" "git push --recurse-submodules check origin main"
+  "git push --force-with-lease origin main" "git push origin main 2>&1 | tail -3" "git push origin tag v1 main"
+  "git status\ngit push origin main" "GIT_TRACE=1 git push origin main" "git push origin \$SHA:main"
+  "git push upstream main" "git push --all upstream")
+# These push the present branch.
+pushes_present=("git push" "git push origin" "git push -u origin HEAD" "git push origin @" "git push origin +HEAD"
+  "git push --follow-tags" "git push --force" "git push -o ci.skip" "git push --push-option ci.skip origin"
+  "git push \\\\\n  -u origin HEAD" "git push --repo origin" "git push --repo=origin"
+  "git push 2>&1 | tail -3" "git fetch && git push"
+  "git push upstream HEAD" "git push -o" "git push --repo" "git push origin --push-option")
+# These leave the default branch alone, whichever branch is checked out.
+leaves_default=("git push origin feat/a" "git push -u origin feat/main-menu" "git push origin maintenance"
+  "git push origin main:feat/a" "git push origin main:refs/heads/feat/main" "git push origin :feat/a"
+  "git push --delete origin feat/a" "git push --tags" "git push origin --tags" "git push origin v1"
+  "git push origin tag v1" "git push origin tag main" "git push origin HEAD:refs/for/main"
+  "git push origin tag" "git push --help" "git push -h" "git push --dry-run origin main"
+  "git push deploy main" "git push deploy" "git push --all deploy" "git push -u deploy HEAD" "git push --repo deploy"
+  "git push -o main origin feat/a" "git push --push-option main origin feat/a" "git push --repo deploy --all"
+  "git push origin \\\"\$BRANCH\\\"" "git push origin \$BRANCH" "git push origin HEAD:\$BRANCH" "git stash push"
+  "git stash push -m main" "echo git push origin main" "echo 'run it; git push origin main'" "git status # git push"
+  "git log --grep push" "git tag -m 'docs: explain\n\ngit push origin main' v2"
+  "gh pr create --title x --body 'Run:\ngit push origin main'" "cat > notes <<'E'\ngit push origin main\nE")
+
+for push in "${changes_default[@]}" "${pushes_present[@]}"; do
+  expect 2 branch "$push"
+  expect 0 title "$push"
+  expect 0 link "$push"
+done
+for push in "${leaves_default[@]}"; do expect 0 branch "$push"; done
+KIT_ALLOW_DEFAULT_BRANCH=1 expect 0 branch "git push"
+KIT_ALLOW_DEFAULT_BRANCH=1 expect 0 branch "git push origin HEAD:main"
+expect 0 branch "git switch -c feat/a && git push -u origin HEAD"
+expect 0 branch "git checkout -b feat/a\ngit push"
+expect 2 branch "git switch -c feat/a && git push origin HEAD:main"
+expect 0 branch "git switch \\\"\$NAME\\\" && git push"
+expect 2 branch "git switch \\\"\$NAME\\\" && git push origin main"
+expect 0 branch "gh pr checkout 5 && git push"
+expect 0 branch "gh pr create --title x"
+expect 0 branch "git push -u origin feat/a && gh pr create --base main --title x"
+expect 0 branch "cd \\\"\$DIR\\\" && git push"
+expect 0 branch "git -C $work/missing push origin main"
+git config branch.main.pushRemote deploy
+expect 0 branch "git push"
+expect 2 branch "git push origin"
+git config branch.main.pushRemote upstream
+expect 2 branch "git push"
+git config --unset branch.main.pushRemote
+message="$(printf '{"tool_input":{"command":"git push"}}' | sh "$hook" branch 2>&1 || true)"
+for part in "'main', the default branch" "git switch -c <name>" "Push that branch" "open a pull request"; do
+  if [[ "$message" != *"$part"* ]]; then
+    echo "git-rules: the message for a push must say: $part" >&2
+    failures=$((failures + 1))
+  fi
+done
+
+git switch -q -c feat/a
+for push in "${changes_default[@]}"; do expect 2 branch "$push"; done
+for push in "${pushes_present[@]}" "${leaves_default[@]}"; do expect 0 branch "$push"; done
+expect 2 branch "git switch main && git merge feat/a && git push"
+expect 2 branch "git checkout main && git pull && git merge --no-ff feat/a && git push origin HEAD"
+expect 0 branch "git switch main && git pull && git switch feat/a && git push"
+expect 0 branch "git switch main && git push origin feat/a"
+git switch -q --detach
+expect 0 branch "git push origin HEAD"
+expect 0 branch "git push origin HEAD:feat/a"
+expect 2 branch "git push origin HEAD:main"
+expect 2 branch "git push --all"
+cd "$work"
+expect 2 branch "git -C push push origin main"
+expect 2 branch "cd push && git push origin main"
+expect 2 branch "(cd push && git push origin main)"
+expect 0 branch "(cd push && git status); git push origin main"
+# A folder of another repo has another branch.
+expect 0 branch "cd push && git switch main && cd ../repo && git push"
+cd push
+# Without "main" or "master" as the name of the default branch.
+git push -q origin HEAD:refs/heads/trunk 2>/dev/null
+git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk
+expect 2 branch "git push origin HEAD:trunk"
+expect 2 branch "git push --all"
+expect 0 branch "git push origin main"
+expect 0 branch "git switch main && git push"
+# After the command, only the commit counts.
+git commit -q --allow-empty -m "Add a thing"
+expect 2 title "git commit -m x && git push origin HEAD:trunk"
+expect 0 title "git push origin HEAD:trunk"
+
 [[ "$failures" == 0 ]] || exit 1
 echo "git-rules: ok"

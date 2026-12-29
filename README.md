@@ -208,7 +208,7 @@ that `acceptEdits` runs these commands there, so another version can differ. The
 | `kit:reviewer` | The agent that `/kit:review` and `/kit:lead` start, with read-only tools and a fresh context |
 | `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
-| `hooks/git-rules.sh` | Block a commit on the default branch, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit, [unless you use another format](#use-another-style), or a commit with a link to a Claude artifact. It also makes Claude remove a link to a session of Claude Code or Codex from a commit, the body of a pull request, an issue or a comment |
+| `hooks/git-rules.sh` | Block a commit on the default branch and a push that changes it, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit, [unless you use another format](#use-another-style), or a commit with a link to a Claude artifact. It also makes Claude remove a link to a session of Claude Code or Codex from a commit, the body of a pull request, an issue or a comment |
 | `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question. If the hook fails, [the call is blocked](#if-each-command-is-blocked) |
 
 ## Use another style
@@ -254,9 +254,14 @@ stands directly after `gh pr edit`. For an issue or a comment, it reads only the
 see a link in a file for `--body-file`, or one that goes through `gh api`, an MCP tool or the tool of another git host. It
 also does not see a `gh` command after a heredoc.
 
-The check for the default branch is a help against a mistake, and not a border. For example, it does not see a commit in
-a folder from a variable, such as `cd "$DIR"`, a commit after a heredoc or in an `if`, a commit that a script makes, or
-`git push origin HEAD:main`. To protect the branch, turn on branch protection on the git host, such as
+`KIT_ALLOW_DEFAULT_BRANCH` allows a commit on the default branch, and a push that changes this branch on the remote.
+Without it, only the first push goes through, because a new repo needs it. The check covers only a push to the remotes
+`origin` and `upstream`, so a deploy such as `git push heroku main` runs.
+
+This check is a help against a mistake, and not a border. For example, it does not see a commit or a push in a folder
+from a variable, such as `cd "$DIR"`, after a heredoc, in an `if` or in a script. It also does not see a push to a URL,
+or of a branch from a variable, such as `git push origin "$BRANCH"`. To protect the branch, turn on branch protection on
+the git host, such as
 [on GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
 Without `KIT_ALLOW_MERGE`, Claude Code asks you before each of these commands, also in auto mode and for a subagent:
