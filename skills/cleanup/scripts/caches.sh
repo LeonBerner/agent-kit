@@ -29,15 +29,31 @@ quote() {
 # Usage: report_folder <name> <path> <command before the path> <command after the path> <note>
 report_folder() {
   case "$2" in
-    *[[:cntrl:]]*) return 0 ;;
     /*) ;;
-    *) return 0 ;;
+    *)
+      say "the path of the cache $1 is unknown, so its size is unknown too"
+      return 0
+      ;;
   esac
   [ -d "$2" ] || return 0
+  # For a link, "rm -rf" would delete only the link and free nothing.
+  if ! real="$(cd "$2" 2>/dev/null && pwd -P)"; then
+    say "$2 cannot be read, so the size of the cache $1 is unknown"
+    return 0
+  fi
+  case "$real" in
+    *[[:cntrl:]]*)
+      say "the path of the cache $1 has a control character, so it is left out"
+      return 0
+      ;;
+  esac
   # A build can delete a file at the same time, and then du gives an error and still prints the size.
-  size="$(du -skH "$2" 2>/dev/null | awk '{ print $1 }')"
+  size="$(du -sk "$real" 2>/dev/null | awk '{ print $1 }')"
   [ -n "$size" ] || return 0
-  printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$size" "$3$(quote "$2")$4" "$5"
+  clean="$3$(quote "$real")$4"
+  # Some commands delete the folder itself, and a tool such as Gradle then fails on a link to nothing.
+  [ ! -L "$2" ] || clean="$clean && mkdir -p $(quote "$real")"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$real" "$size" "$clean" "$5"
 }
 
 go_build() {
@@ -54,8 +70,9 @@ go_modules() {
 
 npm_cache() {
   command -v npm >/dev/null || return 0
-  # Without the setting, npm writes a log into the cache.
-  report_folder npm "$(npm_config_logs_max=0 npm config get cache 2>/dev/null)" "npm cache clean --force --cache " "" \
+  # Without the first setting, npm deletes old logs in the cache. Without the second one, it tries to write one.
+  npm_path="$(npm_config_logs_dir=/dev/null npm_config_logs_max=0 npm config get cache 2>/dev/null)" || npm_path=
+  report_folder npm "$npm_path" "npm cache clean --force --cache " "" \
     "frees only a part: the packages in _cacache, but not _npx and _logs"
 }
 
@@ -127,9 +144,10 @@ docker_build() {
   elif [ -n "${DOCKER_CONTEXT:-}" ]; then
     where="DOCKER_CONTEXT=$(quote "$DOCKER_CONTEXT") "
   fi
-  # A filter by age would leave what an effort added today.
-  printf 'docker-build\t-\t%s\t%s\t%s\n' "$size" "${where}docker builder prune --all --force" \
-    "frees all of it that no running build uses"
+  # Without the setting, the command cleans the builder that the user chose, which can have another cache. A filter by
+  # age would leave what an effort added today.
+  printf 'docker-build\t-\t%s\t%s\t%s\n' "$size" "${where}DOCKER_BUILDKIT=0 docker builder prune --all --force" \
+    "frees all of it that no running build uses, but layers that an image also uses stay on the disk"
 }
 
 # At the same time, because du needs seconds for a big cache.

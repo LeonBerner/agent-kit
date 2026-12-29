@@ -916,7 +916,8 @@ expect_cache() {
 remove_reports_the_growth_of_the_caches() {
   export HOME="$work/home" GRADLE_USER_HOME="$work/it's gradle" KONAN_DATA_DIR="$work/konan"
   local gradle="$GRADLE_USER_HOME/caches/one" maven="$HOME/.m2/repository/one" konan="$KONAN_DATA_DIR/one"
-  mkdir "$HOME"
+  mkdir -p "$HOME/.m2" "$work/disk/maven"
+  ln -s "$work/disk/maven" "$HOME/.m2/repository"
   write_mb "$gradle" 1
   write_mb "$maven" 1
   begin caches || return 0
@@ -928,11 +929,29 @@ remove_reports_the_growth_of_the_caches() {
   effort remove "$id"
   expect_code 0 remove
   expect_cache gradle 1024 2048 "rm -rf '$work/it'\\''s gradle/caches'"
-  expect_cache maven 1024 0 "rm -rf '$HOME/.m2/repository'"
+  expect_cache maven 1024 0 "rm -rf '$work/disk/maven' && mkdir -p '$work/disk/maven'"
   expect_cache kotlin-native 0 3072 "rm -rf '$KONAN_DATA_DIR'"
   expect_named "not released"
   expect_last finished
   [[ -s "$gradle" && -s "$gradle-more" && -s "$maven" && -s "$konan" ]] || wrong "a file in a cache is gone"
+}
+
+a_cache_that_its_tool_does_not_name_is_unknown() {
+  mkdir "$work/fake"
+  cat >"$work/fake/npm" <<'END'
+#!/bin/sh
+echo "$npm_config_logs_dir" >"$SETTING"
+[ -z "${BROKEN:-}" ] || exit 1
+echo "$npm_config_cache"
+END
+  chmod +x "$work/fake/npm"
+  export SETTING="$work/logs-dir"
+  BROKEN=1 PATH="$work/fake:$PATH" begin npm || return 0
+  expect_named "cache npm"
+  PATH="$work/fake:$PATH" effort remove "$id"
+  grep -q "^cache${tab}npm${tab}-${tab}[0-9]" "$work/out" || wrong "the size before is not unknown: $out"
+  # npm deletes old logs in this folder, also when it writes none.
+  [[ "$(cat "$SETTING")" == /dev/null ]] || wrong "npm can delete the logs of the user"
 }
 
 the_build_cache_of_docker_is_reported() {
@@ -946,7 +965,7 @@ esac
 END
   chmod +x "$work/fake/docker"
   export SIZES="$work/sizes" DOCKER_HOST=unix:///pretend
-  local command="DOCKER_HOST='unix:///pretend' docker builder prune --all --force"
+  local command="DOCKER_HOST='unix:///pretend' DOCKER_BUILDKIT=0 docker builder prune --all --force"
   printf 'Images\t9GB\nBuild Cache\t1.024GB\n' >"$SIZES"
   PATH="$work/fake:$PATH" begin build-cache || return 0
   printf 'Images\t9GB\nBuild Cache\t1.536GB\n' >"$SIZES"
@@ -1115,6 +1134,7 @@ tests=(
   remove_does_not_stop_its_own_session
   a_warning_of_docker_is_not_a_thing
   remove_reports_the_growth_of_the_caches
+  a_cache_that_its_tool_does_not_name_is_unknown
   the_build_cache_of_docker_is_reported
 )
 

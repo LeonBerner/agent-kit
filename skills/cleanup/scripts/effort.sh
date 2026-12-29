@@ -688,12 +688,14 @@ note_caches() {
 }
 
 report_caches() {
-  sh "$scripts/caches.sh" | while IFS="$tab" read -r name path after clean note; do
+  sh "$scripts/caches.sh" | while IFS="$tab" read -r name _ after clean note; do
     before="$(values "cache$tab$name" "$state")"
-    # A folder without a size did not exist, if begin measured the others. Docker perhaps only did not run.
-    if [ -z "$before" ] && [ "$path" != - ] && grep -q "^cache$tab" "$state"; then
-      before=0
-    fi
+    # These need no tool, so without a size they did not exist, if begin measured the others.
+    case "$name" in
+      gradle | maven | kotlin-native)
+        [ -n "$before" ] || ! grep -q "^cache$tab" "$state" || before=0
+        ;;
+    esac
     printf 'cache\t%s\t%s\t%s\t%s\n' "$name" "${before:--}" "$after" "$clean"
     say "the command for the cache $name $note"
   done
