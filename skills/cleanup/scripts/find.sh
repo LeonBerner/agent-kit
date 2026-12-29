@@ -471,7 +471,7 @@ list_effort() {
   fi
   [ -z "$uses" ] || say "the effort $id: $uses"
   if [ "$docker_is" = silent ]; then
-    say "the effort $id: Start Docker and run the same command again, because Docker can still hold things of this effort"
+    say "the effort $id: Start Docker, and then run /kit:cleanup, because Docker can still hold things of this effort"
     [ -n "$has_trees" ] || [ -e "$folder" ] || [ -L "$folder" ] ||
       say "the effort $id: apart from Docker, only its state file $state is left"
   fi

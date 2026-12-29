@@ -303,7 +303,7 @@ remove_docker_things() {
     # This does not set stays, so that remove can tell if something else stays too.
     docker_silent=1
     printf 'kept\tcontainer\t%s\t%s\n' "kit.effort=$id" \
-      "Docker does not answer, so containers, volumes, networks and images of the effort can still exist. Start Docker and run the same command again"
+      "Docker does not answer, so containers, volumes, networks and images of the effort can still exist. Start Docker, and then run /kit:cleanup"
     return 0
   fi
 
@@ -517,11 +517,14 @@ real_path() {
     missing="/${existing##*/}$missing"
     existing="${existing%/*}"
   done
-  printf '%s%s\n' "$(cd "$existing/" && pwd -P)" "$missing"
+  printf '%s%s\n' "$(cd -P "$existing/" && pwd -P)" "$missing"
 }
 
 worktree() {
   check_tree_path "$2"
+  case "$2/" in
+    */../*) die 2 "$2 has a part '..', so it is unclear where it leads. Nothing was noted. Write the path without '..'" ;;
+  esac
   find_effort "$1"
   refuse_finished
   folder="$(values folder "$state")"

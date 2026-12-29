@@ -831,7 +831,7 @@ an_effort_has_no_command_while_docker_is_silent() {
   PATH="$root/no-docker:$PATH" find_leftovers "$work/elsewhere"
   expect_no_command "$id"
   expect_named "the effort $id: it has no command, because Docker does not answer" \
-    "the effort $id: Start Docker and run the same command again"
+    "the effort $id: Start Docker, and then run /kit:cleanup"
   ! grep -qF "is left" "$work/err" || wrong "stderr says that only the state file is left, but the folder exists"
 
   rmdir "$folder"
@@ -842,7 +842,16 @@ an_effort_has_no_command_while_docker_is_silent() {
   git -C "$project" worktree remove "$work/trees/silent"
   PATH="$root/no-docker:$PATH" find_leftovers "$work/elsewhere"
   expect_no_command "$id"
-  expect_named "Start Docker and run the same command again" "only its state file $state is left"
+  expect_named "Start Docker, and then run /kit:cleanup" "only its state file $state is left"
+
+  # Now Docker answers and holds nothing, so the list has a command that finishes the effort.
+  mkdir "$work/fake"
+  printf '#!/bin/sh\ncase "$*" in version*) echo 29.0.0 ;; esac\n' >"$work/fake/docker"
+  chmod +x "$work/fake/docker"
+  PATH="$work/fake:$PATH" find_leftovers "$work/elsewhere"
+  expect maybe-in-use "$id"
+  PATH="$work/fake:$PATH" run_command "$id"
+  grep -q "^status${tab}finished" "$state" || wrong "the command did not finish the effort: $(cat "$work/run")"
 }
 
 a_volume_with_the_name_unclear_is_named() {

@@ -138,11 +138,11 @@ Never make a task pass by a weaker test, a smaller requirement or a skipped chec
 ## Work in parallel only when it is safe
 
 Work on one task at a time by default. Run up to three at the same time if they do not depend on each other and do
-not change the same files. Give each one its own git worktree, and note it as `effort.md` says.
+not change the same files. Give each one its own worktree, and note it as `effort.md` says.
 
 ## The end
 
-The epic is done when each task is finished, or is stopped with a question that only the user can answer. Before
+The epic is done when each task is finished, or stopped with a question that only the user can answer. Before
 you say so:
 
 1. Combine the branches on the new branch `chore/<effort>-combined`, and run all checks on the result. Do not
@@ -160,13 +160,14 @@ you say so:
    the list of the test files that must not change. Check the fix as in steps 4 and 6 of "For each task", and commit it.
    If it changes login, permissions, or input that an attacker controls, also do step 5 there, with its `reviewer` and
    its attacker.
-5. If each task is finished, write "The end: done" in the record, with the pull request or the branch of the fix. In a
-   markdown plan, do it as "Clean up" in `effort.md` says. Then follow "Close the issues" in `shared/tracker.md`.
+5. If each task is finished, write "The end: done" in the record, with the pull request or the branch of the fix. For
+   markdown, do it as "Clean up" in `effort.md` says. Then follow "Close the issues" in `shared/tracker.md`.
 6. Clean up, also when the user stops the effort. Read `effort.md` again, and follow "Clean up".
 
-Then report. If the user stopped the effort, give at least the state of each task, "Cleaned up", "Kept" and "Caches":
+Then report. If the user stopped the effort, give at least the state of each task, "Before you merge",
+"Cleaned up", "Kept" and "Caches":
 
-- **Done:** a numbered list of the tasks, with the branch or pull request and the order to merge them.
+- **Done:** a numbered list of the tasks, with the branch or pull request and the merge order.
 - **Before you merge:** as `effort.md` says.
 - **For you to read closely:** those tasks, with the files and the lines that matter most.
 - **Security:** for each task that needs an attacker, as "In the report" in `what-the-attacker-found.md` says.

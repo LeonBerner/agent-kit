@@ -732,13 +732,23 @@ worktree_refuses_a_path_in_the_folder_of_the_effort() {
   ln -s "$TMPDIR" "$work/link"
   mkdir "$folder/deep"
   before="$(cat "$state")"
-  for path in "$folder" "$folder/tree" "$folder/deep/new/tree/" "$work/link/$id/tree" "$work/elsewhere/../tmp/$id/tree"; do
+  for path in "$folder" "$folder/tree" "$folder/deep/new/tree/" "$work/link/$id/tree"; do
     effort worktree "$id" "$path"
     expect_code 2 "worktree $path"
     expect_named "beside the project folder"
     [[ "$(cat "$state")" == "$before" ]] || wrong "the state file changed for $path"
   done
-  for path in "$folder-tree" "$work/link/tree" "$work/trees/new/$id/tree"; do
+  # In a real path, ".." after a link goes to the folder above its target. After a missing folder, it goes nowhere yet.
+  mkdir "$TMPDIR/deep"
+  ln -s "$TMPDIR/deep" "$work/deep-link"
+  for path in "$work/elsewhere/../tmp/$id/tree" "$work/missing/../tmp/$id/tree" "$work/deep-link/../$id/tree" \
+    "$work/trees/.."; do
+    effort worktree "$id" "$path"
+    expect_code 2 "worktree $path"
+    expect_named "without '..'"
+    [[ "$(cat "$state")" == "$before" ]] || wrong "the state file changed for $path"
+  done
+  for path in "$folder-tree" "$work/link/tree" "$work/trees/a..b/..c" "$work/trees/new/$id/tree"; do
     effort worktree "$id" "$path"
     expect_code 0 "worktree $path"
     grep -qxF "worktree$tab$path" "$state" || wrong "the state file does not have $path as it was given"
@@ -1171,7 +1181,7 @@ without_docker_running_the_effort_is_kept() {
   expect_code 0 remove
   grep -qE "^kept$tab(compose|container|volume|network|image)${tab}[^$tab]*$tab." "$work/out" ||
     wrong "the report does not name what it could not check"
-  grep -q "^kept$tab.*Start Docker and run the same command again" "$work/out" || wrong "the report does not say what to do"
+  grep -q "^kept$tab.*Start Docker, and then run /kit:cleanup" "$work/out" || wrong "the report does not say what to do"
   expect_removed_tree "$tree"
   expect_last kept
   expect_named "only its state file $state is left"
