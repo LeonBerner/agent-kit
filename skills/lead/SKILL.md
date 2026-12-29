@@ -33,9 +33,14 @@ Run this skill in the main conversation, because it asks the user questions and 
 An earlier session can stop in the middle of a task. Compare the status in the home of the plan with `git status`, the
 branches, the worktrees, the log and the pull requests. If they disagree, trust git, and correct the status.
 
-Take the ID of the effort from the home of the plan. If it is not there, `effort.sh list` prints the ID, the status and the
-project folder of each effort on this machine. Run `effort.sh resume <ID>` if the effort did not reach "The end", also if
-its status is `kept`. In all other cases, more work needs a new effort.
+Take the ID of the effort from the home of the plan. For a markdown plan, look also in its copy on each task branch and in
+each worktree, with the uncommitted changes. If the ID is nowhere, `effort.sh list` prints the efforts on this machine. Take
+one of them only if its file `${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit/<ID>` names a worktree of this plan, or if the
+user confirms it. The same project folder or a similar name proves nothing: another session can work on another plan there,
+and `remove` would delete its things.
+
+Run `effort.sh resume <ID>` if the effort did not reach "The end", also if its status is `kept`. In all other cases, begin a
+new effort. Name an old one that can belong to this plan under "Kept", and do not touch its things.
 
 - Continue a branch that has work, also uncommitted work. Do not start the task again.
 - For each task that you continue, look for a note or a snapshot of a test writer beside the branch, before you start an
@@ -99,9 +104,10 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
 
 ## For each task
 
-1. **Start.** Create a branch from the base branch. If the task depends on a task that is not merged, branch from
-   that task's branch. Put the number of the task or the issue in the name of the branch. Note the commit that you start
-   from, and set the status to "in progress". Write the ID of the effort beside the branch, but not its folder.
+1. **Start.** Create a branch from the base branch. If the task depends on a task that is not merged, branch from that
+   task's branch. Put the number of the task or the issue in the name of the branch. Note the commit that you start
+   from, and set the status to "in progress". Beside the branch, write the ID of the effort and the branch that the
+   project folder was on before the effort, but not the temporary folder.
 2. **Write the tests first, if the task needs it.** The `plan` skill says which tasks get a test writer. Decide it from the
    task, also if the plan does not mark it. Follow "The tests of a test writer".
 3. **Build.** Start a new `implementer` with the task, the folder to work in, the ID and the temporary folder of the
@@ -252,8 +258,15 @@ mark each thing when you make it:
   give it the temporary folder of your session instead, if you have one.
 - **You:** follow the rules for temporary files, Docker and programs in `../../agents/implementer.md` yourself.
 
-At "The end", and when the user stops the effort, stop the agents that still run. Then run `effort.sh remove <ID>` from the
-project folder, without a question. If it keeps something, do not remove that in another way.
+At "The end", and when the user stops the effort:
+
+1. Stop the agents that still run.
+2. Switch the project folder back to the branch that you noted. If it has uncommitted work, do not switch, and name the
+   branch and the files under "Kept".
+3. Run `effort.sh remove <ID>` from the project folder, without a question. If it keeps something, do not remove that in
+   another way.
+
+After `remove`, begin a new effort before any more work, also in the same conversation.
 
 ## The end
 
@@ -275,8 +288,7 @@ you say that it is done:
    give each finding that needs other changes to one new `implementer`, with the list of the test files that must not
    change. Check the fix as in steps 4 and 6. If it changes login, permissions, or input that an attacker controls, also do
    step 5, with its `reviewer` and its attacker.
-5. Switch the project folder back to the branch that it was on. Then clean up, as "What the effort leaves on the machine"
-   says.
+5. Clean up, as "What the effort leaves on the machine" says.
 
 Then report. If the user stopped the effort, give at least the state of each task, "Cleaned up", "Kept" and "Caches":
 
@@ -294,9 +306,10 @@ Then report. If the user stopped the effort, give at least the state of each tas
 - **To learn:** each mistake that came back, or that a review found late, with the check or the rule that would prevent it.
   Prefer a check. Propose it, and do not add it yourself.
 - **Cleaned up:** what `effort.sh remove` removed.
-- **Kept:** each thing that it kept, with the reason and the files that it names. Add the temporary folder of the session,
-  if an agent used it. If the project uses Gradle and `pgrep -f '[G]radleDaemon'` finds a daemon, name it too, and say that
-  `gradle --stop` also stops the daemons of other sessions.
+- **Kept:** each thing that it kept, with the reason and the files that it names. Add each other temporary folder that
+  an agent used, such as the one of the session or one that it made. If the project uses Gradle and
+  `pgrep -f '[G]radleDaemon'` finds a daemon, name it too, and say that `gradle --stop` also stops the daemons of other
+  sessions.
 - **Caches:** a table with each shared cache, also one that did not grow: its size and its growth in MB or GB, the command
   word for word, and its note. A line of `remove` has the name, the KB at the start, the KB now and the command. Say that
   other sessions can be the cause of a part of the growth. Run such a command only after a yes.
