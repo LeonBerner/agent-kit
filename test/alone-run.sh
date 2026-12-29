@@ -118,6 +118,8 @@ cat >"$folder/bin/sleep" <<END
 case "\$1" in [1-5][0-9] | 60) echo "\$1" >>"$folder/slept" ;; *) exec /bin/sleep "\$1" ;; esac
 END
 : >"$kit/skills/cleanup/scripts/caches.sh"
+# On macOS, "mktemp -d" ignores TMPDIR, and then nothing here sees a file that a script left.
+printf '#!/bin/sh\n[ "$*" != -d ] || set -- -d "$TMPDIR/tmp.XXXXXX"\nexec "%s" "$@"\n' "$(command -v mktemp)" >"$folder/bin/mktemp"
 chmod +x "$folder/bin/"*
 
 git init -q -b main "$folder/work"
@@ -157,6 +159,14 @@ run() {
   local expected="$1"
   shift
   alone run "$expected" "$@"
+}
+
+# beside <command>: while a run works. It has another folder for temporary files, because each end of a run looks for
+# files that the run left.
+beside() {
+  mkdir -p "$folder/tmp-beside"
+  TMPDIR="$folder/tmp-beside" PATH="$folder/bin:$PATH" sh "$kit/skills/alone/scripts/alone.sh" "$1" || return
+  rmdir "$folder/tmp-beside" || fail "$1 left temporary files behind"
 }
 
 # alone <command> <exit code> [<variable>=<value>...]
@@ -579,7 +589,7 @@ killed "$crash"
 touch "$folder/hold"
 run 0 NEXT=4 & runner=$!
 until_there "$state/crashed"
-PATH="$folder/bin:$PATH" sh "$kit/skills/alone/scripts/alone.sh" status >"$folder/status" 2>&1 || fail "status failed"
+beside status >"$folder/status" 2>&1 || fail "status failed"
 touch "$folder/committed"
 wait "$runner" || fail "the recovery failed"
 grep -q "^RUNS: alone.sh cleans up after the run of o/r#7, which crashed" "$folder/status" || fail "status does not show the recovery"
@@ -619,9 +629,9 @@ until_there "$folder/started"
 until_there "$state/session"
 sleep 300 & other=$!
 cp "$folder/out" "$folder/out-of-run"
-PATH="$folder/bin:$PATH" sh "$kit/skills/alone/scripts/alone.sh" status >"$folder/status" 2>&1 || fail "status failed"
+beside status >"$folder/status" 2>&1 || fail "status failed"
 grep -q "^RUNS: o/r#7, for 0 minutes. It builds for at most 6 h," "$folder/status" || fail "status does not show the run"
-PATH="$folder/bin:$PATH" sh "$kit/skills/alone/scripts/alone.sh" stop >"$folder/stop" 2>&1 || fail "stop failed: $(cat "$folder/stop")"
+beside stop >"$folder/stop" 2>&1 || fail "stop failed: $(cat "$folder/stop")"
 wait "$runner" || fail "the end after stop is wrong"
 ended
 kill -0 "$other" || fail "it ended a program of somebody else"
@@ -661,7 +671,7 @@ start "stop while next.sh works"
 touch "$folder/slow"
 run 1 NEXT=1 & runner=$!
 until_there "$state/run"
-PATH="$folder/bin:$PATH" sh "$kit/skills/alone/scripts/alone.sh" stop >"$folder/stop" 2>&1 || fail "stop failed: $(cat "$folder/stop")"
+beside stop >"$folder/stop" 2>&1 || fail "stop failed: $(cat "$folder/stop")"
 wait "$runner" || fail "the end after stop is wrong"
 [[ "$(cat "$folder/slept")" =~ ^(5[0-9]|60)$ ]] || fail "it did not wait until GitHub shows the claim"
 
