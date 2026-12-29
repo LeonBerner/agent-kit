@@ -175,7 +175,7 @@ program=""
 
 sleep 300 &
 program=$!
-start="$(sh -euc '. "$1"; program_start "$2"' sh "${script%/*}/common.sh" "$program")"
+start="$(LC_ALL=C sh -euc '. "$1"; program_start "$2"' sh "${script%/*}/common.sh" "$program")"
 id=kit-test-000000000000
 mkdir -p "$XDG_STATE_HOME/agent-kit"
 printf '%s\t%s\n' id "$id" status running project "$work/repo" folder "$work/$id" owner "$program$tab$start" \

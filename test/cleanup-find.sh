@@ -705,6 +705,21 @@ an_effort_of_another_running_session_has_no_command() {
   grep -qxF "status${tab}finished" "$work/run" || wrong "the command did not finish the effort: $(cat "$work/run")"
 }
 
+a_worktree_of_another_running_session_is_not_old() {
+  local tree="$work/trees/of a session"
+  begin_in_session owned
+  add_effort_tree "$tree"
+  aged 9 "$project" "$work/trees" "$XDG_STATE_HOME" "$TMPDIR"
+  find_leftovers "$project"
+  expect maybe-in-use "$tree" 9
+  grep -qF "$tree: an effort" "$work/err" || wrong "stderr does not say that an effort uses the worktree"
+
+  kill -KILL "$pid"
+  wait_until is_gone session || fail "the session of the test did not end"
+  find_leftovers "$project"
+  expect old "$tree" 9
+}
+
 the_command_for_an_effort_refuses_newer_files() {
   local trees="$work/trees" name before ids=() things i
   local names=(added added-deeper changed unchanged)
@@ -1232,6 +1247,7 @@ tests=(
   a_tab_or_a_new_line_gives_no_command
   efforts_are_grouped_by_age_and_work
   an_effort_of_another_running_session_has_no_command
+  a_worktree_of_another_running_session_is_not_old
   the_command_for_an_effort_refuses_newer_files
   a_worktree_of_an_active_effort_is_not_old
   the_list_names_the_worktrees_that_go_with_an_effort

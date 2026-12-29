@@ -324,8 +324,8 @@ list_worktree() {
 
   judge_tree "$path"
   printf '%s\n' "$seen" >"$job_file.folder"
-  if [ -n "$programs_known" ] && cat "$tmp"/*.recent 2>/dev/null | grep -qxF -- "$seen"; then
-    in_use="${in_use:+$in_use, }an effort that changed in the last $old_days days uses it"
+  if [ -n "$programs_known" ] && cat "$tmp"/*.active 2>/dev/null | grep -qxF -- "$seen"; then
+    in_use="${in_use:+$in_use, }an effort uses it that changed in the last $old_days days, or whose session can still run"
   fi
   age="$(age_of "$newest")"
   if [ -n "$reasons" ]; then
@@ -449,8 +449,8 @@ list_effort() {
   done <"$job_file.noted"
 
   age="$(age_of "$last")"
-  if [ "$age" = - ] || [ "$age" -lt "$old_days" ]; then
-    mv "$job_file.trees" "$job_file.recent"
+  if [ "$age" = - ] || [ "$age" -lt "$old_days" ] || [ -n "$other_session" ]; then
+    mv "$job_file.trees" "$job_file.active"
   fi
   [ "$status" != finished ] || return 0
 

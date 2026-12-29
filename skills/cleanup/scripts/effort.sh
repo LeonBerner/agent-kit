@@ -21,8 +21,13 @@
 # begin and resume note the session of Claude Code that runs them in the state file, as "owner <process ID> <start>".
 # The session is the nearest program above the script with the name claude. While it runs, resume and remove refuse the
 # effort from everywhere else. If there is no such program, such as in CI, begin and resume note nothing and say so, and
-# then this check refuses nobody. worktree and made do not check the session. If a sandbox hides the other session, the
-# script takes it for ended.
+# then this check refuses nobody. worktree and made do not check the session. The check cannot see everything:
+# - If a sandbox hides the other session, the script takes it for ended.
+# - There is no lock. If two sessions run resume at the same moment, or one runs resume during the remove of another,
+# both can go on.
+# - All background sessions of Claude Code have the same supervisor above them. If the program of such a session has
+# another name than claude, such as its version, and the supervisor has this name, the script notes the supervisor.
+# Then it takes all background sessions for the same one, and refuses none of them.
 #
 # stdout has a tab between the fields of a line, and messages for a person go to stderr. The state file has a line for
 # each value, also with a tab, and keeps the lines that this script does not know.

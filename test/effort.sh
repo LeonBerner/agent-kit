@@ -946,13 +946,13 @@ an_effort_of_another_running_session_is_refused() {
   prepare_program owned-server
   orphan "$folder" owned-server
   expect_started owned-server
-  before="$(cat "$state" && ls -laR "$XDG_STATE_HOME" "$TMPDIR" "$tree")"
+  before="$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR" "$tree")"
   for command in resume remove; do
     effort_in second "$command" "$id"
     expect_code 5 "$command from another session"
     expect_named close
     expect_named continue
-    [[ "$(cat "$state" && ls -laR "$XDG_STATE_HOME" "$TMPDIR" "$tree" 2>&1)" == "$before" ]] ||
+    [[ "$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR" "$tree" 2>&1)" == "$before" ]] ||
       wrong "$command from another session changed something"
     expect_runs owned-server
   done
@@ -998,6 +998,24 @@ a_process_id_that_another_program_got_does_not_keep_the_effort() {
   effort_in second remove "$id"
   expect_code 0 remove
   expect_last finished
+}
+
+without_ps_the_effort_of_a_session_is_refused() {
+  local before command
+  start_session first
+  begin_in first no-ps || return 0
+  # The session is gone, so only the missing list of programs can be the reason.
+  end_session first
+  mkdir "$work/no-ps"
+  printf '#!/bin/sh\nexit 1\n' >"$work/no-ps/ps"
+  chmod +x "$work/no-ps/ps"
+  before="$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR")"
+  for command in resume remove; do
+    PATH="$work/no-ps:$PATH" effort "$command" "$id"
+    expect_code 5 "$command without ps"
+    [[ "$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR" 2>&1)" == "$before" ]] ||
+      wrong "$command without ps changed something"
+  done
 }
 
 an_effort_without_a_session_has_no_owner() {
@@ -1324,6 +1342,7 @@ tests=(
   a_session_can_resume_and_remove_its_own_effort
   the_effort_of_a_session_that_ended_gets_a_new_owner
   a_process_id_that_another_program_got_does_not_keep_the_effort
+  without_ps_the_effort_of_a_session_is_refused
   an_effort_without_a_session_has_no_owner
   a_warning_of_docker_is_not_a_thing
   remove_reports_the_growth_of_the_caches

@@ -60,10 +60,11 @@ Another session can work on this plan at the same time. So find the ID of the ef
    same project folder or a similar name proves nothing.
 3. If that file has no line `owner`, ask the user if another session still works on the effort, unless they already said
    that it ended. Without a clear answer that it ended, leave its tasks alone.
-4. Run `effort.sh resume <ID>`, also if its status is `kept`. At code 5, leave the tasks of the effort alone, and tell the
-   user what the message says. If there is no ID, or at code 3 or 4, begin a new effort. Beside each task that
-   you continue, write the new ID, and keep the original branch that already stands there. Name the old effort under
-   "Kept", and do not remove its things.
+4. If step 3 did not stop you, and the effort did not reach "The end", run `effort.sh resume <ID>`, also if its status is
+   `kept`. At code 5, leave the tasks of the effort alone, and tell the user what the message says. If step 3 or code 5
+   stopped you, begin a new effort only for tasks that are not of that effort. In all other cases without a resumed effort,
+   begin a new one. Beside each task that you continue, write the new ID, and keep the original branch that already stands
+   there. Name the old effort under "Kept", and do not remove its things.
 
 - Continue a branch that has work, and do not start the task again. Uncommitted changes belong
   to the effort only on an unfinished branch that it made: of a task before its commit in step 7, of the plan before its
