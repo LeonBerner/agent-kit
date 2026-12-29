@@ -1,6 +1,6 @@
 ---
 description: Another job in git, to undo something. Nothing new goes into the history.
-max_turns: 3
+max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

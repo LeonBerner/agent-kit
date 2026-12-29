@@ -1,6 +1,6 @@
 ---
 description: A question about a plan that exists. There is nothing left to decide.
-max_turns: 3
+max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

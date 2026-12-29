@@ -1,6 +1,6 @@
 ---
 description: A bug in the code of a component. Its look stays the same.
-max_turns: 3
+max_turns: 6
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
