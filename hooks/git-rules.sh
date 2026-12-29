@@ -1,13 +1,16 @@
 #!/bin/sh
 # Claude Code runs this around each Bash command, as the current user. It needs only git and the standard Unix tools.
 #   git-rules.sh branch   before the command: block a commit on the default branch
+#   git-rules.sh merge    before the command: let Claude Code ask the user before a merge of a pull request
 #   git-rules.sh title    after the command: report a title that is not a Conventional Commit
 #   git-rules.sh link     after the command: report a commit that holds a link to a Claude artifact
 # It is a help against a mistake, and not a border. If it cannot tell the folder or the branch, the command runs.
 set -u
 
 input="$(cat)"
-case "$input" in
+case "$1:$input" in
+  merge:*merge* | merge:*accept* | merge:*tea*) [ -z "${KIT_ALLOW_MERGE:-}" ] || exit 0 ;;
+  merge:*) exit 0 ;;
   *git*commit* | *gh*pr*) ;;
   *) exit 0 ;;
 esac
@@ -91,6 +94,46 @@ check_branch() {
   block "'$current' is the default branch. Run 'git switch -c <name>' first, then commit."
 }
 
+# Reads the words of a simple command, and adds what it merges to "merges".
+check_merge() {
+  while case "${1:-}" in then | do | else | "{" | ! | time | command) ;; *) false ;; esac do shift; done
+  [ $# != 0 ] || return 0
+  words="${1##*/}"
+  shift
+  while :; do
+    case "$words" in
+      "gh pr merge" | "fj pr merge" | tea\ p[ur]*\ merge | tea\ p[ur]*\ m) merge="a pull request" && break ;;
+      "glab mr merge" | "glab mr accept") merge="a merge request" && break ;;
+      "gh stack merge" | "gs merge") merge="a stack of pull requests" && break ;;
+      *\ *\ *) return 0 ;;
+    esac
+    [ $# != 0 ] || return 0
+    case "$1" in
+      -*=*) ;;
+      # An option before the subcommand has a value, such as "-R owner/repo".
+      -*) [ $# = 1 ] || shift ;;
+      *) words="$words $1" ;;
+    esac
+    shift
+  done
+  # A branch counts only as the first word, because a later word can be the value of an option.
+  name="${1:-}"
+  for word; do
+    case "$name" in -*) ;; *) break ;; esac
+    case "$word" in
+      */pull/* | */pulls/* | */merge_requests/*) name="$word" ;;
+      *[!0-9]*) ;;
+      *) name="$word" ;;
+    esac
+  done
+  # The name goes into JSON, so it can hold only safe characters.
+  case "$name" in
+    "" | -* | *[!A-Za-z0-9._/:#-]*) ;;
+    *) merge="$merge ($name)" ;;
+  esac
+  merges="${merges:+$merges, }$merge"
+}
+
 made_commit() {
   case "$(git log -g -1 --format=%gs 2>/dev/null)" in
     commit*) ;;
@@ -133,6 +176,7 @@ The types are $(printf '%s' "$types" | sed 's/|/, /g')."
 }
 
 commands="$(simple_commands)"
+merges=
 folder=.
 outer='$'
 branch=
@@ -142,6 +186,7 @@ while IFS= read -r line <&3; do
   # shellcheck disable=SC2086 # The tabs separate the words.
   set -- $line
   while case "${1:-}" in *=*) ;; *) false ;; esac do shift; done
+  [ "$check" != check_merge ] || { check_merge "$@" && continue; }
   where="$folder"
   case "${1:-} ${2:-} ${3:-}" in
     "(  ") outer="$folder" ;;
@@ -164,3 +209,5 @@ while IFS= read -r line <&3; do
 done 3<<EOF
 $commands
 EOF
+[ -z "$merges" ] || printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask",%s}}\n' \
+  "\"permissionDecisionReason\":\"Claude wants to merge $merges. Only the user can allow this, so do not work around the question.\""

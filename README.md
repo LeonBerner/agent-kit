@@ -134,7 +134,7 @@ which has priority over the user settings.
 | `kit:reviewer` | The agent that `/kit:review` starts, with read-only tools and a fresh context |
 | `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. Without a machine, it runs nothing and lists the openings that it sees. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
-| `hooks/git-rules.sh` | Block a commit on the default branch, and make Claude fix a title that is not a Conventional Commit or a commit with a link to a Claude artifact |
+| `hooks/git-rules.sh` | Block a commit on the default branch, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit or a commit with a link to a Claude artifact |
 | `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question. If the hook fails, [the call is blocked](#if-each-command-is-blocked) |
 
 ## Turn off a check in a project
@@ -146,6 +146,7 @@ Add the variable to `.claude/settings.json` in the project, then start a new ses
   "env": {
     "KIT_ANY_TITLE": "1",
     "KIT_ALLOW_DEFAULT_BRANCH": "1",
+    "KIT_ALLOW_MERGE": "1",
     "KIT_ALLOW_ARTIFACT_LINKS": "1"
   }
 }
@@ -157,6 +158,14 @@ The check for the default branch is a help against a mistake, and not a border. 
 a folder from a variable, such as `cd "$DIR"`, a commit after a heredoc or in an `if`, a commit that a script makes, or
 `git push origin HEAD:main`. To protect the branch, turn on branch protection on the git host, such as
 [on GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
+
+Without `KIT_ALLOW_MERGE`, Claude Code asks you before each of these commands, also in auto mode and for a subagent:
+`gh pr merge`, `gh stack merge`, `gs merge`, `glab mr merge`, `glab mr accept`, `fj pr merge` and `tea pulls merge`. If
+nobody can answer, such as in a run with `-p`, the command does not run. With the variable, a rule under
+`permissions.ask` in your own settings still asks.
+
+This check is a help too, and not a border. For example, it does not see a merge in a script or in `bash -c`, after a
+heredoc, through `gh api`, with an alias of your own, or as a push to the default branch.
 
 ## Choose what the attacker does
 

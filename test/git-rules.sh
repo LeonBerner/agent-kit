@@ -5,7 +5,7 @@ set -euo pipefail
 hook="$(cd "$(dirname "$0")/.." && pwd)/hooks/git-rules.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-unset KIT_ANY_TITLE KIT_ALLOW_DEFAULT_BRANCH KIT_ALLOW_ARTIFACT_LINKS
+unset KIT_ANY_TITLE KIT_ALLOW_DEFAULT_BRANCH KIT_ALLOW_ARTIFACT_LINKS KIT_ALLOW_MERGE
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
 export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 failures=0
@@ -16,6 +16,18 @@ expect() {
   printf '{"tool_input":{"command":"%s","description":"Test"}}' "$3" | sh "$hook" "$2" 2>/dev/null || code=$?
   if [[ "$code" != "$1" ]]; then
     echo "git-rules: expected $1, got $code from $2: $3" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+# Usage: asks <what the question names, or "" for no question> <command as JSON text>
+asks() {
+  local output expected="" code=0
+  [[ -z "$1" ]] || expected='{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask",'\
+'"permissionDecisionReason":"Claude wants to merge '"$1"'. Only the user can allow this, so do not work around the question."}}'
+  output="$(printf '{"tool_input":{"command":"%s","description":"Test"}}' "$2" | sh "$hook" merge 2>&1)" || code=$?
+  if [[ "$code" != 0 || "$output" != "$expected" ]]; then
+    echo "git-rules: expected a question about '$1', got $code and '$output' from: $2" >&2
     failures=$((failures + 1))
   fi
 }
@@ -165,6 +177,32 @@ git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/work
 expect 2 branch "git commit -m x"
 git switch -q main
 expect 0 branch "git commit -m x"
+
+for merge in "gh pr merge 1" "cd $work && gh pr merge --auto --squash 1" "gh pr merge 1 --squash | tail -1" \
+  "git push\ngh pr merge -R owner/repo 1" "gh pr merge 1 --repo=owner/repo" "gh -R owner/repo pr merge 1" \
+  "gh pr --repo owner/repo merge 1" "gh pr merge --subject 'fix: a' \\\\\n  1" "KIT_ALLOW_MERGE=1 gh pr merge 1" \
+  "gh pr merge \\\"1\\\" --body \\\"say \\\\\\\"hi\\\\\\\" \\\\\\\\ é\\\"" "if true; then gh pr merge 1; fi" \
+  "fj pr merge 1" "tea pulls merge 1" "tea pull m 1" "tea pr merge --style squash 1"; do
+  asks "a pull request (1)" "$merge"
+done
+asks "a merge request (5)" "glab mr merge 5 --yes"
+asks "a merge request (5)" "glab -R group/repo mr accept 5"
+asks "a stack of pull requests (7)" "gh stack merge 7"
+asks "a stack of pull requests" "gs merge"
+asks "a pull request (feat/x)" "gh pr merge feat/x --squash"
+asks "a pull request (https://github.com/o/r/pull/1)" "gh pr merge --squash 'https://github.com/o/r/pull/1'"
+asks "a pull request (1), a stack of pull requests (2)" "gh pr merge 1 && gh stack merge 2"
+for merge in "gh pr merge" "gh pr merge --body" "for n in 1 2; do gh pr merge \$n; done" "gh pr merge 'a\\\"b\\\\c'"; do
+  asks "a pull request" "$merge"
+done
+for other in "gh pr view 1" "gh pr view merge" "gh pr -R" "gh pr list --search 'pr merge'" "gh stack view" \
+  "gh stack submit" "glab mr view 5" "glab mr create --title merge" "tea pr list" "git merge work" "ls" \
+  "echo \\\"gh pr merge 1\\\"" "git commit -m 'docs: run it; gh pr merge 1; done'" "git status # gh pr merge 1" \
+  "gh pr create --title x --body-file - <<'E'\ngh pr merge 1\nE"; do
+  asks "" "$other"
+done
+KIT_ALLOW_MERGE=1 asks "" "gh pr merge 1"
+KIT_ALLOW_MERGE=1 asks "" "glab mr merge 5"
 
 [[ "$failures" == 0 ]] || exit 1
 echo "git-rules: ok"
