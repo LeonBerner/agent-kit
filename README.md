@@ -105,8 +105,10 @@ which has priority over the user settings.
 | `kit:test-writer` | Write the failing tests for one task before its code, and change test files only. `/kit:lead` starts it for a behavior change that a person must read closely, and for a risky bug fix. The implementer cannot change these tests. `/kit:tests clean up` starts it to propose a cleanup, and to make the changes that you approve |
 | `kit:implementer` | Build one task from an approved plan, or one issue, with a fresh context |
 | `kit:reviewer` | The agent that `/kit:review` starts, with read-only tools and a fresh context |
+| `kit:attacker` | Try to break a change to login, permissions, or input that an attacker controls. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. Without a machine, it runs nothing and lists the openings that it sees. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
 | `hooks/git-rules.sh` | Block a commit on the default branch, and make Claude fix a title that is not a Conventional Commit or a commit with a link to a Claude artifact |
+| `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question |
 
 ## Turn off a check in a project
 
