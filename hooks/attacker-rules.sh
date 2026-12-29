@@ -24,7 +24,8 @@ case "$input" in
   *) exit 0 ;;
 esac
 
-# Claude Code lets the call pass at any other exit code, so each error from here on must end with 2.
+# Claude Code before 2.1.295 ignores "onFailure" in hooks.json, and lets the call pass at any other exit code. So each
+# error from here on must end with 2.
 trap 'exit 2' EXIT
 
 block() {
@@ -39,7 +40,7 @@ approve() {
 }
 
 # Prints the value of a field as it is in the JSON, with its quotes, or nothing if there is no such field.
-# It uses awk, because a pattern of the shell can take minutes on a long text, and a hook that takes too long blocks nothing.
+# It uses awk, because a pattern of the shell can take minutes on a long text, and the hook has only 30 seconds.
 field() {
   printf '%s\n' "$input" | awk -v key="\"$1\":" '{
     start = index($0, key)
