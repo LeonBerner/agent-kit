@@ -66,7 +66,7 @@ claude plugin uninstall kit@agent-kit
 
 | Command | What it does |
 | --- | --- |
-| `test/smoke.sh` | Runs all the checks. Run it before each commit |
+| `test/smoke.sh` | Runs all the checks. Run it before each commit. On Linux, it needs [bubblewrap](https://github.com/containers/bubblewrap), the command `bwrap` |
 | `test/attack-box.sh` | Tests the virtual machine for attacks, in about 10 minutes. Run it after a change of its script |
 | `claude --plugin-dir .` | Starts a session with the kit from this clone, without an install |
 
@@ -99,6 +99,7 @@ which has priority over the user settings.
 | `/kit:design` | Design a user interface that belongs to one product and does not look generated |
 | `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles. Then send an attacker, if the change is to login, permissions, or input that an attacker controls |
 | `skills/review/scripts/attack-box.sh` | Run attack scripts against a project in a virtual machine without a network to the outside. The project starts with its own script, `.kit/attack-setup.sh`. The machine goes away after use, and only a disk with the downloaded images stays. `attack-box.sh delete` removes the disk |
+| `skills/cleanup/scripts/effort.sh` | Note what an effort makes on the machine, and remove it at the end: programs, things in Docker, worktrees and a temporary folder. All that can hold work stays, and the report names it |
 | `/kit:commit` | Branch, commit and title a pull request |
 | `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
 | `kit:critic` | Look for gaps, wrong facts and work that makes no sense in a plan, before anybody builds it. It cannot change files |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on any machine with Claude Code and git, as the current user.
+# Runs on macOS, or on Linux with bubblewrap, as the current user. It needs Claude Code and git.
 # Installs the plugin into a temporary config folder and checks what Claude Code finds.
 set -euo pipefail
 
@@ -22,6 +22,7 @@ done < <(grep -rhoE 'shared/[a-z0-9-]+\.md' skills agents | sort -u)
 test/git-rules.sh
 test/attacker-rules.sh
 test/attacker-mode.sh
+test/effort.sh
 test/design-check.sh
 test/update.sh
 
