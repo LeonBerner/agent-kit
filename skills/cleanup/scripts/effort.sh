@@ -33,7 +33,10 @@
 #
 # A note is for a person or an agent that continues the effort later. A key has only a-z, 0-9, "-" and ".", and a value
 # has no control character. A note changes nothing of the effort itself, also if its key is "status" or "owner". note and
-# notes do not check the session, so two calls of note at the same moment can lose one. The notes stay after remove.
+# notes do not check the session. The notes stay after remove.
+#
+# Run the commands that change the same effort one after the other. note writes the whole state file again, and worktree
+# and made add a line. So at the same moment, a line can get lost, and remove then never sees that worktree.
 #
 # stdout has a tab between the fields of a line, and messages for a person go to stderr. The state file has a line for
 # each value, also with a tab, and keeps the lines that this script does not know.
