@@ -19,9 +19,9 @@ public repository, everybody can read them, so ask about each detail that looks 
 
 1. **Look for what exists.** Search for an open epic or issue on the same work, and use it. Follow the issue templates and
    the labels of the project. Do not make new labels.
-2. **Create the epic.** It is a normal issue with the title `[EPIC] <name>`, on each forge, unless the project documents
-   another format for it. Do not use the epic type of GitLab. It holds the goal, the requirements, what is out of scope,
-   the decisions, the facts and the risks.
+2. **Create the epic.** It is a normal issue with the title `[EPIC] <name>`, on each forge, unless the project or the
+   user has another format for it. Do not use the epic type of GitLab. It holds the goal, the requirements, what is out
+   of scope, the decisions, the facts and the risks.
 3. **Create one issue for each task,** in the order of the dependencies, so that each blocker has a number already. The
    body says what it covers, with the text of each requirement, decision and fact that the task needs, and not only "R1"
    or "D3". Then it gives the change, the interface if the task has one, and the review steps.

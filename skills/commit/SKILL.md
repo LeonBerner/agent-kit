@@ -19,5 +19,5 @@ look for a format of titles and a style of text, and which one wins. Read it bef
      `fix(auth): reject an expired token`.
    - Say in the body why the change exists. The diff already shows what changed.
    - Write it in the style that applies.
-7. Use the same format for the title of a pull request, unless the project has another one for it. A squash merge makes
-   it the commit title.
+7. Use the same format for the title of a pull request, unless the project or the user has another one for it. A squash
+   merge makes it the commit title.

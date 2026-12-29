@@ -1,7 +1,7 @@
 ---
 name: writing
 model: sonnet
-description: The user's writing style, about 80% of ASD-STE100 Simplified Technical English. Use when you write or edit docs, READMEs, code comments, help text, commit messages, pull requests, issues, messages to people, skills or agent prompts.
+description: The writing style of the repo or of the user, or else about 80% of ASD-STE100 Simplified Technical English. Use when you write or edit docs, READMEs, code comments, help text, commit messages, pull requests, issues, messages to people, skills or agent prompts.
 ---
 
 # Writing

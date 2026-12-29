@@ -149,8 +149,12 @@ Conventional Commit. Another style wins, in this order:
 If your style leaves a point open, the kit decides that point.
 
 A hook checks the titles, and it cannot read your style. If your titles are not Conventional Commits, also set
-[`KIT_ANY_TITLE`](#turn-off-a-check-in-a-project). Until then, Claude gets a message after each commit. The message says
-not to rewrite a title that follows your format.
+[`KIT_ANY_TITLE`](#turn-off-a-check-in-a-project):
+
+- **For the format of a repo:** in the `.claude/settings.json` of that project.
+- **For your own format:** in `~/.claude/settings.json`. This turns the title check off in all projects.
+
+Until then, Claude gets a message after each commit. The message says not to rewrite a title that follows your format.
 
 ## Turn off a check in a project
 

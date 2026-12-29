@@ -151,6 +151,10 @@ for part in "'feat add' is not a Conventional Commit" "the repo documents" "do n
     failures=$((failures + 1))
   fi
 done
+if [[ "$message" == *"ask them"* || "$message" == *"work around"* ]]; then
+  echo "git-rules: the message for a wrong title must not make Claude stop and ask" >&2
+  failures=$((failures + 1))
+fi
 expect 0 title "git status"
 KIT_ANY_TITLE=1 expect 0 title "git commit -m x"
 GIT_COMMITTER_DATE="2020-01-01T00:00:00Z" git commit -q --allow-empty -m "An old title"
