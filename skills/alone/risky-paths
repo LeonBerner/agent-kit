@@ -1,0 +1,131 @@
+# A change of these paths always gets the risk level "high". review.sh reads this file as a .gitignore, without a
+# difference between upper and lower case.
+#
+# - A folder has no / at the end, because a symlink with its name does the same.
+# - A pattern with a / in the middle needs **/ at the start, or it matches only in the root.
+
+# What runs in CI, and who must approve
+.github
+.gitlab-ci.yml
+.circleci
+Jenkinsfile
+action.y*ml
+CODEOWNERS
+
+# Instructions and settings of agents
+.claude
+.claude-plugin
+.codex
+.agents
+.kit
+.mcp.json
+AGENTS*.md
+CLAUDE*.md
+GEMINI.md
+.gemini
+SKILL.md
+.cursor
+.cursorrules
+.opencode
+opencode.json*
+
+# Commands, tools and editors of a developer
+Taskfile.y*ml
+Taskfile.dist.y*ml
+Makefile
+GNUmakefile
+*.mk
+justfile
+.justfile
+*.just
+mise.toml
+mise.*.toml
+.mise.toml
+.mise.*.toml
+.mise
+**/mise/config*.toml
+**/mise/tasks
+mise-tasks
+.mise-tasks
+**/.config/mise*
+.tool-versions
+.envrc
+.vscode
+.devcontainer
+
+# git and its hooks
+hooks
+.husky
+.githooks
+lefthook.y*ml
+.lefthook.y*ml
+lefthook-local.y*ml
+.lefthook-local.y*ml
+.pre-commit-config.yaml
+.gitmodules
+.gitattributes
+
+# Dependencies and builds
+package.json
+npm-shrinkwrap.json
+*.lock
+*.lockb
+*.lockfile
+*.lock.json
+*.lock.hcl
+*-lock.json
+*-lock.y*ml
+go.mod
+go.sum
+go.work
+go.work.sum
+Cargo.toml
+build.rs
+**/.cargo/config*
+pyproject.toml
+Pipfile
+setup.py
+requirements*.txt
+Gemfile
+composer.json
+pom.xml
+*.gradle
+*.gradle.kts
+gradlew*
+gradle-wrapper.properties
+gradle-wrapper.jar
+*.csproj
+libs.versions.toml
+Package.swift
+Package.resolved
+
+# Settings of package managers
+.npmrc
+.yarnrc*
+.yarn
+pnpm-workspace.yaml
+.pnpmfile.cjs
+.pnp.cjs
+bunfig.toml
+
+# Containers
+Dockerfile*
+*.Dockerfile
+Containerfile*
+compose*.y*ml
+docker-compose*.y*ml
+
+# Stored data
+migrations
+migrate
+*.sql
+
+# OpenTofu
+*.tf
+*.tofu
+*.tf.json
+*.tofu.json
+*.tfvars
+*.tfvars.json
+*.tftest.hcl
+terragrunt.hcl
