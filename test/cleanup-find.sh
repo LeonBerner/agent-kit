@@ -830,7 +830,19 @@ an_effort_has_no_command_while_docker_is_silent() {
   begin silent
   PATH="$root/no-docker:$PATH" find_leftovers "$work/elsewhere"
   expect_no_command "$id"
-  expect_named "Docker does not answer"
+  expect_named "the effort $id: it has no command, because Docker does not answer" \
+    "the effort $id: Start Docker and run the same command again"
+  ! grep -qF "is left" "$work/err" || wrong "stderr says that only the state file is left, but the folder exists"
+
+  rmdir "$folder"
+  add_effort_tree "$work/trees/silent"
+  PATH="$root/no-docker:$PATH" find_leftovers "$work/elsewhere"
+  ! grep -qF "is left" "$work/err" || wrong "stderr says that only the state file is left, but a worktree exists"
+
+  git -C "$project" worktree remove "$work/trees/silent"
+  PATH="$root/no-docker:$PATH" find_leftovers "$work/elsewhere"
+  expect_no_command "$id"
+  expect_named "Start Docker and run the same command again" "only its state file $state is left"
 }
 
 a_volume_with_the_name_unclear_is_named() {

@@ -38,18 +38,18 @@ file or a section. If it is not here, look in the folder of this file. The other
 1. Read the plan, or the epic with all its issues, their blockers and their comments. `shared/tracker.md` says how a
    plan is stored, what each status means, and in "Who wrote it" which issues and comments count. Name the comments that
    you left out to the user.
-2. Look at `git status`, the branches, the worktrees and `effort.sh list`. Run `effort.sh notes <ID>` for each effort of
-   this project, also a finished one.
-   - If its note `plan` names this plan, or a part of the work exists, such as a branch `chore/<effort>-…`, read
+2. Look at `git status`, the branches, the worktrees and `effort.sh list`. In the project folder, do not
+   open an untracked file that no task names. For each effort of this project that the list shows with this plan or none,
+   also a finished one, run `effort.sh notes <ID>`.
+   - If one belongs to this plan, or a part of the work exists, such as a branch `chore/<effort>-…`, read
      `${CLAUDE_PLUGIN_ROOT}/skills/lead/resume.md` and `effort.md`, and follow `resume.md` first. Never run
      `effort.sh resume` without them.
    - If the project folder has changes that are not committed, also only new files, read
      `${CLAUDE_PLUGIN_ROOT}/skills/lead/changes-of-the-user.md` and follow it from here on.
 3. Pass the gate: read `${CLAUDE_PLUGIN_ROOT}/skills/lead/gate.md` and follow it. If a task changes login, permissions,
-   or input that an attacker controls, read `${CLAUDE_PLUGIN_ROOT}/skills/lead/setup-for-attacks.md` too. Start no
-   implementer and make no branch until the whole effort passes. Do not fill a hole with an assumption. Until step 6,
-   start nothing but the `critic` and a `researcher`, and write nothing, also not in an issue. Only the steps of
-   "Resume" can run `effort.sh resume` and write missing notes before.
+   or input that an attacker controls, read `${CLAUDE_PLUGIN_ROOT}/skills/lead/setup-for-attacks.md` too. Do not fill a hole
+   with an assumption. Until step 6, start nothing but the `critic` and a `researcher`, make no branch, and write nothing,
+   also not in an issue. Only the steps of "Resume" can run `effort.sh resume` and write missing notes before.
 4. Order the tasks by their blockers. If the blockers form a circle, or disagree with the text, ask the user.
 5. Start with the message in `gate.md` and the order, and ask one question for all that you may do. Skip what is already
    answered:
@@ -82,15 +82,15 @@ file or a section. If it is not here, look in the folder of this file. The other
    one.
 3. **Build.** Start a new `implementer` with the task, the folder to work in, the ID and the temporary folder of the
    effort, and the path of the plan. With issues, give it the full text of the issue and of the epic, or the text that
-   the user approved, the comments that count, and the answers and decisions in the notes. The epic holds the decisions
-   and the facts. Do not add your own ideas about the design. If a test writer worked on the task, add the list of its
-   test files, and say that they must not change.
+   the user approved, the comments that count, and the answers and decisions in the notes. Do not add your own ideas
+   about the design. If a test writer worked on the task, add the list of its test files, and say that they must not
+   change.
 4. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof. If a test
    writer worked on the task, compare its tests with the snapshot, and run them, as `test-writer.md` says. The rule for
    fixed names in Docker from "Before the first task" applies here too. Until each check ran, the task is not checked.
 5. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull
-   request. Do not review after each turn of the implementer. Read the diff yourself, and use the section "Which change
-   needs a reviewer". For a review, first read `${CLAUDE_PLUGIN_ROOT}/skills/lead/review.md`, and `test-writer.md` for
+   request. Do not review after each turn of the implementer. Read the diff yourself, and use "Which change needs a
+   reviewer". For a review, first read `${CLAUDE_PLUGIN_ROOT}/skills/lead/review.md`, and `test-writer.md` for
    the snapshot. If the change is to login, permissions, or input that an attacker controls, also read
    `${CLAUDE_PLUGIN_ROOT}/skills/lead/what-the-attacker-found.md` before step 7 and before you stop the task, also if no
    attacker ran.
@@ -116,7 +116,8 @@ Choose by what can go wrong, not by the number of lines:
 | Adds or changes behavior | One `reviewer` |
 | Has an obvious result, such as docs, a rename, formatting, or a small fix that a test proves | No `reviewer`. Compare the diff with the task yourself. |
 
-If you are not sure, use a `reviewer`. If you use none, write the reason in the pull request or the report.
+If you are not sure, use a `reviewer`. If you use none, write why in the record, the pull request and the
+report.
 
 ## Stop a task that does not converge
 
@@ -144,8 +145,8 @@ not change the same files. Give each one its own git worktree, and note it as `e
 The epic is done when each task is finished, or is stopped with a question that only the user can answer. Before
 you say so:
 
-1. Put the branches together on the new branch `chore/<effort>-combined`, and run all checks on the result. A commit
-   without a branch keeps its worktree on the machine.
+1. Combine the branches on the new branch `chore/<effort>-combined`, and run all checks on the result. Do not
+   push it. A commit without a branch keeps its worktree.
 2. If there was more than one task, start a new `reviewer` for the whole diff against all requirements. It looks for
    what no single task shows, such as a requirement that fell between two tasks. If the mode is not `off`, give it the
    sentence about "To prove" in `review.md` too. Start an attacker here only if this review adds a line there, and then
@@ -159,19 +160,20 @@ you say so:
    the list of the test files that must not change. Check the fix as in steps 4 and 6 of "For each task", and commit it.
    If it changes login, permissions, or input that an attacker controls, also do step 5 there, with its `reviewer` and
    its attacker.
-5. If each task is finished, write "The end: done" in the record, with the pull request or the branch of the fix. Then
-   follow "Close the issues" in `shared/tracker.md`.
-6. Clean up, also when the user stops the effort. Read `effort.md` again, and follow its section "Clean up".
+5. If each task is finished, write "The end: done" in the record, with the pull request or the branch of the fix. In a
+   markdown plan, do it as "Clean up" in `effort.md` says. Then follow "Close the issues" in `shared/tracker.md`.
+6. Clean up, also when the user stops the effort. Read `effort.md` again, and follow "Clean up".
 
 Then report. If the user stopped the effort, give at least the state of each task, "Cleaned up", "Kept" and "Caches":
 
-- **Done:** a numbered list of the tasks, with the branch or pull request and the order to merge them. The user can then
-  answer "accept 1 and 3, change 2".
+- **Done:** a numbered list of the tasks, with the branch or pull request and the order to merge them.
+- **Before you merge:** as `effort.md` says.
 - **For you to read closely:** those tasks, with the files and the lines that matter most.
 - **Security:** for each task that needs an attacker, as "In the report" in `what-the-attacker-found.md` says.
 - **Tests:** what the agents reported: the time before and after, each suite over its limit, and each test that is slow,
   sleeps or can be left out. If there is something to clean up, say that `/kit:tests clean up` proposes how.
-- **For you to check:** the steps for each other task. Say which tasks had no reviewer, and why.
+- **For you to check:** the steps for each other task.
+- **Without a reviewer:** each such task and why, also from before a resume.
 - **For you to close:** each issue that is still open, also the epic, and why: its pull request is not merged, or the
   user did not allow you to close it. If it has no `Closes`, say that the user must close it after the merge, or start
   this skill again.
@@ -181,5 +183,4 @@ Then report. If the user stopped the effort, give at least the state of each tas
 - **To learn:** each mistake that came back, or that a review found late, with the check or the rule that would prevent
   it. Prefer a check. Propose it, and do not add it yourself.
 - **Cleaned up:** what `effort.sh remove` removed.
-- **Kept** and **Caches:** as "In the report" in `effort.md` says. Run a command that cleans a cache only
-  after a yes.
+- **Kept** and **Caches:** as `effort.md` says.

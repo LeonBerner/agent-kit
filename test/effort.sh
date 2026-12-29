@@ -285,6 +285,15 @@ add_tree() {
   [[ "$code" == 0 && -z "$out" ]] || wrong "made: exit code $code, output '$out': $(tail -n 3 "$work/err")"
 }
 
+# Usage: add_old_tree <path in the folder of the effort>. An older effort can have such a worktree, but "worktree" refuses
+# it now.
+add_old_tree() {
+  printf 'worktree\t%s\n' "$1" >>"$state"
+  git -C "$project" worktree add -q --detach "$1"
+  effort made "$id" "$1"
+  [[ "$code" == 0 && -z "$out" ]] || wrong "made: exit code $code, output '$out': $(tail -n 3 "$work/err")"
+}
+
 expect_kept_tree() {
   expect_report kept worktree "$1"
   [[ -e "$1/.git" ]] || wrong "the worktree is gone: $1"
@@ -613,6 +622,12 @@ list_shows_each_effort() {
   expect_line "$first${tab}running$tab$old$tab$project" "the first effort"
   effort list
   expect_line "$id${tab}running$tab$old$tab$project" "the second effort, after another list"
+  effort note "$id" planned "not the plan"
+  effort note "$id" plan "$work/a plan.md"
+  TZ=UTC0 touch -t 202001020304.05 "$state"
+  effort list
+  expect_line "$id${tab}running$tab$old$tab$project$tab$work/a plan.md" "an effort with the note plan"
+  expect_line "$first${tab}running$tab$old$tab$project" "an effort without the note plan"
   for command in resume worktree remove; do
     TZ=UTC0 touch -t 202001020304.05 "$state"
     if [[ "$command" == worktree ]]; then
@@ -675,7 +690,7 @@ remove_takes_all_that_is_safe() {
   done
   echo two >"$tree/README"
   git -C "$tree" commit -qam two
-  add_tree "$folder/inside"
+  add_old_tree "$folder/inside"
   add_tree "$work/trees/removed by hand"
   git -C "$project" worktree remove "$work/trees/removed by hand"
   # A session can end after it notes a worktree and before it makes it.
@@ -709,6 +724,25 @@ remove_takes_all_that_is_safe() {
   expect_code 4 "worktree of a finished effort"
   effort made "$id" "$tree"
   expect_code 4 "made of a finished effort"
+}
+
+worktree_refuses_a_path_in_the_folder_of_the_effort() {
+  begin inside || return 0
+  local path before
+  ln -s "$TMPDIR" "$work/link"
+  mkdir "$folder/deep"
+  before="$(cat "$state")"
+  for path in "$folder" "$folder/tree" "$folder/deep/new/tree/" "$work/link/$id/tree" "$work/elsewhere/../tmp/$id/tree"; do
+    effort worktree "$id" "$path"
+    expect_code 2 "worktree $path"
+    expect_named "beside the project folder"
+    [[ "$(cat "$state")" == "$before" ]] || wrong "the state file changed for $path"
+  done
+  for path in "$folder-tree" "$work/link/tree" "$work/trees/new/$id/tree"; do
+    effort worktree "$id" "$path"
+    expect_code 0 "worktree $path"
+    grep -qxF "worktree$tab$path" "$state" || wrong "the state file does not have $path as it was given"
+  done
 }
 
 made_marks_a_noted_worktree() {
@@ -881,7 +915,7 @@ remove_finishes_when_the_reason_is_gone() {
 
 a_folder_with_git_work_stays() {
   begin folder || return 0
-  add_tree "$folder/tree"
+  add_old_tree "$folder/tree"
   touch "$folder/tree/draft.txt"
   effort remove "$id"
   expect_code 0 "remove with a kept worktree"
@@ -1137,8 +1171,22 @@ without_docker_running_the_effort_is_kept() {
   expect_code 0 remove
   grep -qE "^kept$tab(compose|container|volume|network|image)${tab}[^$tab]*$tab." "$work/out" ||
     wrong "the report does not name what it could not check"
+  grep -q "^kept$tab.*Start Docker and run the same command again" "$work/out" || wrong "the report does not say what to do"
   expect_removed_tree "$tree"
   expect_last kept
+  expect_named "only its state file $state is left"
+
+  # Nothing is left to remove now, and the answer must be the same.
+  DOCKER_HOST=unix:///nonexistent effort_with_docker remove "$id"
+  expect_last kept
+  expect_named "only its state file $state is left"
+
+  begin "$tag" || return 0
+  add_tree "$work/trees/no-docker-2"
+  touch "$work/trees/no-docker-2/draft.txt"
+  DOCKER_HOST=unix:///nonexistent effort_with_docker remove "$id"
+  expect_last kept
+  ! grep -qF "is left" "$work/err" || wrong "stderr says that only the state file is left, but a worktree stays"
 }
 
 a_warning_of_docker_is_not_a_thing() {
@@ -1425,6 +1473,7 @@ tests=(
   notes_change_nothing_of_the_effort_and_stay_after_it
   list_shows_each_effort
   worktree_refuses_a_path_that_exists
+  worktree_refuses_a_path_in_the_folder_of_the_effort
   made_marks_a_noted_worktree
   a_worktree_without_a_mark_stays
   a_newer_worktree_at_the_same_path_stays

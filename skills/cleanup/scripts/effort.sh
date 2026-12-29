@@ -4,7 +4,8 @@
 #
 #   effort.sh begin <name> <project folder>    starts an effort, and prints its ID, its state file and its folder
 #   effort.sh resume <ID>                      prints the same again, and makes the folder again if it is gone
-#   effort.sh list                             prints the ID, the status, the last change and the project of each effort
+#   effort.sh list                             prints the ID, the status, the last change and the project of each effort,
+#                                              and then its note "plan" if it has one
 #   effort.sh worktree <ID> <absolute path>    notes a worktree before it is made
 #   effort.sh made <ID> <absolute path>        marks a noted worktree right after "git worktree add"
 #   effort.sh note <ID> <key> <value>          keeps a value of the caller, and replaces an older one with this key
@@ -13,7 +14,9 @@
 #
 # An effort marks its things in Docker with the label kit.effort=<ID>, or with a Compose project whose name starts with
 # the ID. All other things belong in the folder of the effort or in a worktree that it noted and marked. The mark is the
-# file kit-effort in the git folder of the worktree, because somebody else can use the same path later.
+# file kit-effort in the git folder of the worktree, because somebody else can use the same path later. A new worktree
+# cannot be in the folder of the effort, because a permission rule can allow each edit there. An older effort can still
+# have one there, so made and remove take it.
 #
 # A container takes over the labels of its image. If the image has the same label, remove takes the container only if
 # its name starts with the ID, and otherwise names it as kept. An image takes over the labels of the image in its FROM
@@ -43,15 +46,16 @@
 #
 # remove prints "removed <kind> <name>" and "kept <kind> <name> <reason>", and then "status finished" or "status kept".
 # A program in the project folder can be the user's, so remove names it as kept, but it does not change the status.
+# If Docker does not answer, the effort stays, also if only its state file is left, because Docker can hold more of it.
 #
 # begin notes the size of each shared cache that caches.sh knows. Before the status, remove prints
 # "cache <name> <KB before> <KB after> <command>", and the notes for these commands go to stderr. It never runs a
 # command. KB before is "-" if begin could not measure the cache.
 #
-# Exit codes: 0 it worked, also if something stayed. 1 an error. 2 wrong arguments. 3 no effort has this ID. 4 the
-# effort is finished. 5 from worktree and made: the path exists already, or it has a worktree that is not of this
-# effort. 5 from resume and remove: another session of the effort still runs, or ps does not work, so this is unknown.
-# Then nothing changed.
+# Exit codes: 0 it worked, also if something stayed. 1 an error. 2 wrong arguments, or a path that worktree refuses. 3
+# no effort has this ID. 4 the effort is finished. 5 from worktree and made: the path exists already, or it has a
+# worktree that is not of this effort. 5 from resume and remove: another session of the effort still runs, or ps does
+# not work, so this is unknown. Then nothing changed.
 set -eu
 
 # In other locales, [a-z] can match uppercase letters.
@@ -113,6 +117,7 @@ print_effort() {
 # --- The report of remove ---
 
 stays=
+docker_silent=
 
 removed() {
   printf 'removed\t%s\t%s\n' "$1" "$2"
@@ -295,8 +300,10 @@ END
 remove_docker_things() {
   command -v docker >/dev/null || return 0
   if ! docker_answers; then
-    kept container "kit.effort=$id" \
-      "Docker does not answer, so containers, volumes, networks and images of the effort can still exist"
+    # This does not set stays, so that remove can tell if something else stays too.
+    docker_silent=1
+    printf 'kept\tcontainer\t%s\t%s\n' "kit.effort=$id" \
+      "Docker does not answer, so containers, volumes, networks and images of the effort can still exist. Start Docker and run the same command again"
     return 0
   fi
 
@@ -491,7 +498,7 @@ list() {
   for state in "$states"/kit-*; do
     [ -f "$state" ] || continue
     printf '%s\t%s\t%s\t%s\n' "${state##*/}" "$(values status "$state")" \
-      "$(date -u -r "$state" +%Y-%m-%dT%H:%M:%SZ)" "$(values project "$state")"
+      "$(date -u -r "$state" +%Y-%m-%dT%H:%M:%SZ)" "$(values project "$state")$(values "note${tab}plan" "$state" | sed "s/^/$tab/")"
   done
 }
 
@@ -503,10 +510,26 @@ check_tree_path() {
   esac
 }
 
+# Prints the real path of a thing that can be missing, with the folders above it that are missing too.
+real_path() {
+  existing="${1%/}" missing=
+  until [ -d "$existing/" ]; do
+    missing="/${existing##*/}$missing"
+    existing="${existing%/*}"
+  done
+  printf '%s%s\n' "$(cd "$existing/" && pwd -P)" "$missing"
+}
+
 worktree() {
   check_tree_path "$2"
   find_effort "$1"
   refuse_finished
+  folder="$(values folder "$state")"
+  case "$(real_path "$2")/" in
+    "$folder"/*)
+      die 2 "$2 is in the temporary folder of the effort, where a permission rule can allow each edit. Nothing was noted. Make the worktree in the place that the project documents, or else beside the project folder"
+      ;;
+  esac
   if [ -e "$2" ] || [ -L "$2" ]; then
     die 5 "$2 exists already, so it does not belong to this effort"
   fi
@@ -580,6 +603,10 @@ remove() {
   remove_folder
   report_caches
 
+  if [ -n "$docker_silent" ] && [ -z "$stays" ]; then
+    say "Docker can still hold things of the effort $id. Apart from that, only its state file $state is left"
+    stays=1
+  fi
   if [ -n "$stays" ]; then
     result=kept
   else

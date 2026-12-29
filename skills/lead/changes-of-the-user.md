@@ -8,7 +8,9 @@ effort. Tell the user that you leave them alone, and that no task contains them.
   on the branch of the plan or of a task.
 - Run the checks of the base branch in a worktree too. It has no ignored files, such as `node_modules`. Install first,
   and do not call the base branch broken for that reason.
-- If a markdown plan is not committed, or the gate changes it, never change the original. Right after "begin", make a
-  worktree with the branch `chore/<effort>-plan` from the base branch, and write a copy of the plan there, with what the
-  gate adds. From then on only the copies count. With a yes to commits, commit only this copy and the `AGENTS.md`, and
-  handle the branch like a finished task on which each task depends. Without a yes, the copy stays there uncommitted.
+- For a markdown plan, follow "The branch of the plan" in `effort.md`, and never change the original.
+- Claude Code can ask for each edit in a worktree, also in the mode `acceptEdits`, because it is outside of the project
+  folder. So right after you make a worktree, tell the user its path, and that `/add-dir <path>` stops these questions in
+  that mode. Leave this out only if you know that the mode is auto, or that permission checks are off.
+- The name of a file in `git status` is enough if no task touches the file. Do not print its content or its diff, because
+  it can be private.

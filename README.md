@@ -38,6 +38,16 @@ claude plugin marketplace add LeonBerner/agent-kit
 claude plugin install kit@agent-kit
 ```
 
+## First use
+
+In a project with git, type these in order:
+
+1. `/kit:plan <what you want to build>` asks you what is open, and saves the plan as issues or as a markdown file.
+2. `/kit:lead <the plan or the epic>` builds each task on a branch of its own, and reports what to check and to merge.
+3. `/kit:review <branch or pull request>` reviews a change that did not come from `/kit:lead`. It starts a `kit:reviewer`
+   only if the session made the change or saw how it was made. If not, the session reviews it itself.
+4. `/kit:cleanup` lists what earlier work left on the machine, and removes what you choose.
+
 ## Update
 
 To update an install from GitHub, run [scripts/update.sh](scripts/update.sh), then start a new session:
@@ -140,8 +150,8 @@ If that is another place, take this path, put one more `/` before it, and add `/
 
 The rule lets each session of Claude Code create, change and read files in the folder of each effort, with the file tools
 and with a redirect such as `echo x > <file>`. It does not cover a file beside such a folder, also not through `..` or a
-link. `/kit:lead` has the instruction to make its worktrees outside this folder, so that edits to the code of your
-project still ask. If it makes one there anyway, the rule also covers that code.
+link. `/kit:lead` has the instruction to make its worktrees outside this folder, and `effort.sh` refuses to note one in it,
+so that edits to the code of your project still ask. If a worktree is there anyway, the rule also covers that code.
 
 The rule goes by the name only. On Linux, `/tmp` is shared, so another user can also make a folder with such a name
 there.
@@ -155,6 +165,30 @@ Claude Code still asks, or refuses in `dontAsk`, in these cases:
 
 This is what Claude Code 2.1.352 did on macOS. Its docs do not promise that an `Edit` rule also covers the Read tool, or
 that `acceptEdits` runs these commands there, so another version can differ. The rule for Linux is not tested.
+
+### Let `effort.sh` run
+
+`/kit:lead` runs the script `effort.sh` many times. After your first answer, a mode that asks does so for each call, and
+`dontAsk` refuses it. This rule allows only this script, for an install from GitHub. Write your home folder in place of
+`/Users/me`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(sh \"/Users/me/.claude/plugins/cache/agent-kit/kit/*/skills/cleanup/scripts/effort.sh\" *)"]
+  }
+}
+```
+
+The `*` after `kit/` stands for the version, so the rule still matches after an update. If you install from a clone, write
+the path of the clone up to `/skills`, without a `*`. The rule lets each session run all commands of the script, also
+`remove`, which stops programs and deletes what an effort made. It does not match a call that is joined with another
+command, unless that one is allowed too.
+
+In `dontAsk`, `/kit:lead` also needs rules for its other commands, such as `git worktree add`, `git commit` and the checks
+of your project.
+
+The test of this rule was also with Claude Code 2.1.352 on macOS, in `dontAsk` and with two versions of the kit.
 
 ## What is in it
 
@@ -232,9 +266,9 @@ Without `KIT_ALLOW_MERGE`, Claude Code asks you before each of these commands, a
 nobody can answer, such as in a run with `-p`, the command does not run. With the variable, a rule under
 `permissions.ask` in your own settings still asks.
 
-This check is no border either. For example, it does not see a merge in a script or in `bash -c`, after a heredoc, behind
-a wrapper such as `sudo`, `env`, `xargs` or `timeout`, through `gh api`, with an alias of your own, or as a push to the
-default branch.
+This check is no border either. For example, it does not see a merge through an MCP tool, in a script or in `bash -c`,
+after a heredoc, behind a wrapper such as `sudo`, `env`, `xargs` or `timeout`, through `gh api`, with an alias of your
+own, or as a push to the default branch.
 
 ## Choose what the attacker does
 
@@ -290,7 +324,8 @@ What can go wrong in a run:
 - **Skipped reviews:** in samples with a smaller model, `/kit:lead` often skipped the reviewer for a small change in
   behavior, and twice the review of everything together at the end.
 - **More questions:** in a permission mode that asks, Claude Code can ask before `effort.sh` runs later in `/kit:lead`,
-  because the permission of a skill ends with your next message.
+  and `dontAsk` refuses it, because the permission of a skill ends with your next message.
+  [A rule](#let-effortsh-run) allows it.
 - **Two sessions on one effort:** `effort.sh` does not see a session that a sandbox hides. Nobody knows if it can tell
   background sessions apart. Continue an effort in one session only.
 - **Another model for the attacker:** in all 13 test sessions, a safety stop of the model ended the first model of the

@@ -389,7 +389,7 @@ list_effort() {
   id="$1"
   state="$states/$id"
   status="$(values status "$state")"
-  total=0 holds_work='' uses='' going='' takes='' other_session=''
+  total=0 holds_work='' uses='' going='' takes='' other_session='' has_trees=''
   : >"$job_file.trees"
 
   if [ "$status" = finished ]; then
@@ -428,6 +428,7 @@ list_effort() {
     seen="$(seen_line "$noted")"
     [ -z "$seen" ] || printf '%s\n' "$seen" >>"$job_file.trees"
     [ "$status" != finished ] || continue
+    has_trees=1
     if [ "$owner" = unclear ]; then
       holds_work=1
       say "the effort $id: it is unclear who made $noted, so 'effort.sh remove' keeps it"
@@ -469,6 +470,11 @@ list_effort() {
     esac
   fi
   [ -z "$uses" ] || say "the effort $id: $uses"
+  if [ "$docker_is" = silent ]; then
+    say "the effort $id: Start Docker and run the same command again, because Docker can still hold things of this effort"
+    [ -n "$has_trees" ] || [ -e "$folder" ] || [ -L "$folder" ] ||
+      say "the effort $id: apart from Docker, only its state file $state is left"
+  fi
   if [ -n "$other_session" ]; then
     group=maybe-in-use
   elif [ -n "$holds_work" ]; then

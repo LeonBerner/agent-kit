@@ -75,7 +75,7 @@ can write to the repository. Check each author once. If the call fails, or there
 | --- | --- | --- |
 | Can start | Open, and each blocker is met | `Status: open`, and each task in "Depends on" is met |
 | In progress | Assigned, or the label that the project uses, with the branch and the ID of the effort in a comment | `Status: in progress`, with the branch and the ID of the effort |
-| Done | Closed after the merge of its pull request, as "Close the issues" says | `Status: done`, with the branch or the pull request and the ID of the effort, in the same commit as the work |
+| Done | Closed after the merge of its pull request, as "Close the issues" says | `Status: done`, with the branch or the pull request, the ID of the effort, and why it had no reviewer if it had none, in the same commit as the work |
 
 "The record" says where the status goes if you may not write to the issues.
 
@@ -108,7 +108,7 @@ copied to another effort or to the issues.
 `effort.sh note <ID> <key> <value>` of the `lead` skill writes a note, and `effort.sh notes <ID>` prints all. A new value
 replaces the old one with the same key, and an empty one clears it. Write a value on one line. The keys are:
 
-- `task-<number>`: the status, the branch, the start commit and the pull request, such as
+- `task-<number>`: the status, the branch, the start commit, the pull request, and why it had no reviewer, such as
   `done, feat/issue-12-login, from 1a2b3c4, pull request 15`. If the task has no number, use a word.
 - `task-<number>.tests`: what a test writer left
 - `critique`: `ready, <date>`
