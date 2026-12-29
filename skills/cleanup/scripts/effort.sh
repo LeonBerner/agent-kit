@@ -46,7 +46,8 @@
 #
 # remove prints "removed <kind> <name>" and "kept <kind> <name> <reason>", and then "status finished" or "status kept".
 # A program in the project folder can be the user's, so remove names it as kept, but it does not change the status.
-# remove never ends a program with the name claude, or one below it, unless it is a part of the session that runs remove.
+# remove never ends another session of Claude Code, or a program below it. It knows one by the name claude or claude.exe,
+# by a path below claude/versions, or by the script of the npm package in node.
 # If Docker does not answer, the effort stays, also if only its state file is left, because Docker can hold more of it.
 #
 # begin notes the size of each shared cache that caches.sh knows. Before the status, remove prints

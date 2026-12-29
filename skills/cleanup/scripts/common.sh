@@ -185,12 +185,19 @@ program_rules='
   function has_terminal(pid) {
     return tty[pid] !~ /^[?-]*$/
   }
+  # A background session can have its version as the name. npm installs claude.exe on each system, and its older versions
+  # and its replacement for a missing binary run in node.
+  function is_claude(pid) {
+    return (" " base(comm[pid]) " " base(first_word(args[pid])) " ") ~ / claude([.]exe)? / ||
+      first_word(args[pid]) ~ /\/claude\/versions\// ||
+      args[pid] ~ /^[^ ]*(node|bun)( -[^ ]*)* [^ ]*(bin\/claude|\/@anthropic-ai\/claude-code\/[^\/ ]*js)( |$)/
+  }
   # Prints why no script may end a program, also if it works in a folder of the script. Without a reason, it is empty.
   function never_ends(pid) {
     if (user[pid] != user[self]) return "it runs as another user"
     if (has_terminal(pid)) return "it has a terminal"
     if (is_shared_daemon(pid)) return "other sessions can use it"
-    if (base(comm[pid]) == "claude" || base(first_word(args[pid])) == "claude") return "it can be another session of Claude Code"
+    if (is_claude(pid)) return "it can be another session of Claude Code"
     return ""
   }
   # Some Linux systems give a program without a parent to the systemd of the user, and not to process 1.

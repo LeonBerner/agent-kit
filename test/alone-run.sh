@@ -80,8 +80,18 @@ work() { git switch -q -c "$1" main && git commit -q --allow-empty -m "$1"; }
 hang() { sleep 300 & echo "$$ $!" >"$FOLDER/hang"; touch "$FOLDER/$1"; wait; }
 # leaves <file> <command>...: a program in the background that leaves the tree of processes
 leaves() { local file="$1"; shift; ("$@" >/dev/null 2>&1 & echo $! >"$FOLDER/$file"); }
+# runs_as <file> <name>: notes that the program of leaves runs under this name
+runs_as() {
+  for _ in {1..50}; do
+    [[ "$(ps -ww -o args= -p "$(cat "$FOLDER/$1")")" != "$2 "* ]] || { touch "$FOLDER/$1.ran"; return; }
+    sleep 0.1
+  done
+}
 . "$FOLDER/session"
 END
+# A program that waits, and does not care about its name.
+echo 'read -r -t 300 _ <>"$FOLDER/silent"' >"$folder/waits"
+mkfifo "$folder/silent"
 cat >"$kit/skills/alone/scripts/next.sh" <<'END'
 echo "called $*" >>"$HUB/next"
 [ "$*" != clear ] || { [ ! -e "$HUB/down" ] || exit 1; exit 4; }
@@ -462,8 +472,12 @@ other=""
 
 # macOS does not show the environment of its own programs, so this needs another one.
 server=""
-for program in "sleep 300" "node -e setInterval(()=>{},999)" "python3 -c __import__('time').sleep(300)"; do
-  read -ra words <<<"$program"
+for program in bash node python3; do
+  case "$program" in
+    bash) words=("$BASH" "$folder/waits") ;;
+    node) words=(node -e 'setInterval(()=>{},999)') ;;
+    python3) words=(python3 -c 'import time; time.sleep(300)') ;;
+  esac
   command -v "${words[0]}" >/dev/null || continue
   KIT_ALONE_RUN=probe "${words[@]}" & probe=$!
   sleep 0.5
@@ -476,7 +490,6 @@ for program in "sleep 300" "node -e setInterval(()=>{},999)" "python3 -c __impor
 done
 if [[ -n "$server" ]]; then
   start "a server of the run"
-  read -ra words <<<"$server"
   session "cd /; leaves server $(printf '%q ' "${words[@]}"); cd - >/dev/null; says end; ends 'kit-alone: built'"
   # Another run has another word.
   KIT_ALONE_RUN=${WORD}4 "${words[@]}" & other=$!
@@ -488,8 +501,9 @@ if [[ -n "$server" ]]; then
   other=""
 
   start "a claude with the word of the run"
-  session "cd /; leaves other-claude bash -c 'exec -a claude \"\$@\"' - $(printf '%q ' "${words[@]}"); cd - >/dev/null; says end; ends 'kit-alone: built'"
+  session "cd /; leaves other-claude bash -c 'exec -a claude \"\$@\"' - $(printf '%q ' "${words[@]}"); runs_as other-claude claude; cd - >/dev/null; says end; ends 'kit-alone: built'"
   run 0
+  [[ -e "$folder/other-claude.ran" ]] || fail "the test could not start a program with the name claude"
   other="$(cat "$folder/other-claude")"
   alive other-claude
   gone
@@ -683,6 +697,13 @@ done
 echo kit-ready >"$HUB/labels-8"
 alone stop 0
 [[ ! -e "$state/crashed" ]] || fail "the crash is not over"
+rm "$HUB/labels-8"
+echo "$WORD" >"$state/crashed"
+alone stop 1
+grep -qF "If the repo or the issue is gone, delete the file '$state/crashed'" "$folder/err" || fail "stop does not name the way out"
+[[ -e "$state/crashed" ]] || fail "stop took no answer for a clear one"
+rm "$state/crashed"
+alone stop 0
 
 # ---- status ----
 
@@ -725,6 +746,12 @@ alone status 0
 grep -q "it has no clone, so its content is unknown" "$folder/out" || fail "status does not say that the content is unknown"
 grep -q "It is empty" "$folder/out" || fail "status does not show the empty folder"
 ! grep -q "All its work is pushed" "$folder/out" || fail "status says that the content is pushed"
+
+start "a repo whose name begins with a dot"
+mkdir -p "$state/runs/$WORD"
+git clone -q "file://$folder/origin" "$state/runs/$WORD/.github"
+alone status 0
+grep -q "All its work is pushed" "$folder/out" || fail "status does not check the clone"
 
 start "status without a run"
 alone status 0

@@ -831,11 +831,14 @@ crashed_issue_is_clear() {
     "$state/crashed" "$state/starts" 2>/dev/null)" || lost=""
   [ -n "$lost" ] || return 0
   ! setting start.repo | grep -qixF -- "${lost%/issues/*}" || return 0
-  if limited "$(($(date +%s) + 60))" gh api "repos/$lost/labels" --jq '.[].name' >"$tmp/labels" 2>/dev/null &&
-    ! grep -qx kit-working "$tmp/labels"; then
-    return 0
+  died="${lost%/issues/*}#${lost##*/}: its run died, and the repo is not in the config any more, so its state is not set"
+  if ! limited "$(($(date +%s) + 60))" gh api "repos/$lost/labels" --jq '.[].name' >"$tmp/labels" 2>/dev/null; then
+    # GitHub answers 404 for a deleted repo, but also for one that this account cannot read any more.
+    say "$died. GitHub did not give its labels. If the network or the access is the problem, use this command again later. If the repo or the issue is gone, delete the file $(quote "$state/crashed"). Then use this command again"
+    return 1
   fi
-  say "${lost%/issues/*}#${lost##*/}: its run died, and the repo is not in the config any more, so its state is not set. Remove the label kit-working there, or add the repo to the config again. Then use this command again"
+  grep -qx kit-working "$tmp/labels" || return 0
+  say "$died. Remove the label kit-working there, or add the repo to the config again. Then use this command again"
   return 1
 }
 

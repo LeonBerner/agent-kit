@@ -167,7 +167,7 @@ show_left() {
     fi
     : >"$tmp/left"
     checked=""
-    for clone in "$run"/*; do
+    for clone in "$run"/* "$run"/.[!.]*; do
       # The other folders are worktrees of the clone, and have a file with this name.
       [ -d "$clone/.git" ] || continue
       checked=1
