@@ -99,7 +99,8 @@ which has priority over the user settings.
 | `/kit:design` | Design a user interface that belongs to one product and does not look generated |
 | `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles. Then send an attacker, if the change is to login, permissions, or input that an attacker controls |
 | `skills/review/scripts/attack-box.sh` | Run attack scripts against a project in a virtual machine without a network to the outside. The project starts with its own script, `.kit/attack-setup.sh`. The machine goes away after use, and only a disk with the downloaded images stays. `attack-box.sh delete` removes the disk |
-| `skills/cleanup/scripts/effort.sh` | Note what an effort makes on the machine, and remove it at the end: programs, things in Docker, worktrees and a temporary folder. All that can hold work stays, and the report names it |
+| `skills/cleanup/scripts/effort.sh` | Note what an effort makes on the machine, and remove it at the end: programs, things in Docker, worktrees and a temporary folder. All that can hold work stays, and the report names it. It also says how much each shared cache grew |
+| `skills/cleanup/scripts/caches.sh` | Show the size of the shared caches of Go, Docker builds, npm, pnpm, Gradle, Maven and Kotlin/Native, with the command that cleans each one and what that command deletes. It deletes nothing itself |
 | `/kit:commit` | Branch, commit and title a pull request |
 | `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
 | `kit:critic` | Look for gaps, wrong facts and work that makes no sense in a plan, before anybody builds it. It cannot change files |
