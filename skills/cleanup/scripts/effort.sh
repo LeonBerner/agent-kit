@@ -46,6 +46,8 @@
 #
 # remove prints "removed <kind> <name>" and "kept <kind> <name> <reason>", and then "status finished" or "status kept".
 # A program in the project folder can be the user's, so remove names it as kept, but it does not change the status.
+# remove never ends another session of Claude Code, or a program below it. It knows one by the name claude or claude.exe,
+# by a path below claude/versions, or by the script of the npm package in node.
 # If Docker does not answer, the effort stays, also if only its state file is left, because Docker can hold more of it.
 #
 # begin notes the size of each shared cache that caches.sh knows. Before the status, remove prints
@@ -152,9 +154,7 @@ decide_programs() {
     # A program stops only if all programs above it stop too, up to the session or to the first process.
     function find_reason(pid) {
       if (pid in own) return "it belongs to the command that runs this cleanup"
-      if (user[pid] != user[self]) return "it runs as another user"
-      if (has_terminal(pid)) return "it has a terminal"
-      if (is_shared_daemon(pid)) return "other sessions can use it"
+      if (never_ends(pid) != "") return never_ends(pid)
       if (is_init(parent[pid]) || is_of_session(parent[pid])) return ""
       if (!(parent[pid] in of_effort)) return "a program outside of the effort started it"
       if (reason(parent[pid]) != "") return "a program that stays started it"

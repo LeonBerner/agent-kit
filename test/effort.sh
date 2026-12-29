@@ -1004,7 +1004,7 @@ other_programs_stay() {
 shared_programs_stay() {
   begin shared || return 0
   local tree="$work/trees/shared" app="$HOME/Applications/Some Tool.app/Contents/MacOS" name
-  local names=(tmux screen ssh-agent limactl qemu-system-arm emacs code)
+  local names=(tmux screen ssh-agent limactl qemu-system-arm emacs code sccache ollama)
   add_tree "$tree"
   prepare_program "${names[@]}" java gpg-agent
   mkdir -p "$app"
@@ -1024,6 +1024,44 @@ shared_programs_stay() {
   expect_kept_tree "$tree"
   expect_report kept folder "$folder"
   [[ -d "$folder" ]] || wrong "the folder is gone, but a program works in it"
+  expect_last kept
+}
+
+another_claude_stays() {
+  begin claude || return 0
+  local tree="$work/trees/claude"
+  add_tree "$tree"
+  [[ -e "$work/names/claude" ]] || prepare_program claude
+  prepare_program of-claude
+  local versions="$work/share/claude/versions"
+  mkdir -p "$versions"
+  ln -s "$BASH" "$versions/2.1.352"
+  # The forms of an npm install: the binary, the script that node runs, and the link to that script.
+  local npm="$work/npm"
+  local package="$npm/lib/node_modules/@anthropic-ai/claude-code"
+  mkdir -p "$npm/bin" "$package/bin"
+  ln -s "$BASH" "$npm/bin/node"
+  ln -s "$BASH" "$package/bin/claude.exe"
+  ln -s "$root/program" "$package/cli.js"
+  ln -s "$package/cli.js" "$npm/bin/claude"
+  in_session orphan "$tree" claude "$root/program" other-claude "$tree" of-claude
+  in_session orphan "$tree" "$versions/2.1.352" "$root/program" background-claude
+  in_session orphan "$tree" "$package/bin/claude.exe" "$root/program" npm-claude
+  in_session orphan "$tree" "$npm/bin/node" "$package/cli.js" script-claude
+  in_session orphan "$tree" "$npm/bin/node" --posix "$npm/bin/claude" link-claude
+  # This one is only a program that node runs.
+  in_session orphan "$tree" "$npm/bin/node" "$root/program" of-node
+  expect_started other-claude of-claude background-claude npm-claude script-claude link-claude of-node
+  effort remove "$id"
+  expect_code 0 remove
+  expect_kept_program other-claude "$tree" claude
+  expect_kept_program of-claude "$tree"
+  expect_kept_program background-claude "$tree" 2.1.352
+  expect_kept_program npm-claude "$tree" claude.exe
+  expect_kept_program script-claude "$tree" node
+  expect_kept_program link-claude "$tree" node
+  expect_stopped_program of-node
+  expect_kept_tree "$tree"
   expect_last kept
 }
 
@@ -1496,6 +1534,7 @@ tests=(
   programs_of_the_effort_stop
   other_programs_stay
   shared_programs_stay
+  another_claude_stays
   a_program_that_does_not_end_stays
   a_program_in_the_project_does_not_keep_the_effort
   remove_does_not_stop_its_own_session

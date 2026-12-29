@@ -1,34 +1,56 @@
 #!/bin/sh
 # Builds the next issue or epic without a person. It runs on macOS and Linux, and needs git, gh and claude.
 #
-#   alone.sh run
+#   alone.sh run      builds at most one issue
+#   alone.sh status   says what runs, what waits for the owner, which pull requests are open, what stayed on this machine,
+#                     and how many starts of the day are used. It changes nothing
+#   alone.sh stop     ends the present run, sets the state of its issue, and prevents new runs
+#   alone.sh start    allows runs again, and starts none
 #
-# A run takes at most one issue:
+# The steps of a run:
 #   1. Check the config and the login of claude, and take the lock of this machine.
 #   2. Let next.sh choose and claim an issue.
 #   3. Check that the default branch is protected on GitHub, or that the global file names the repo as unprotected.
 #   4. Make a new clone, and start Claude Code with /kit:lead in it. The end of start.hours ends steps 2 to 4.
 #   5. Let review.sh review each open pull request whose branch is in the clone, also after a failure.
 #   6. Comment on the issue if the run did not, set kit-waits if something is left for the owner, and remove kit-working
-#      last. If the script dies before that, next.sh finds the claim at the next start, and sets kit-waits.
-#   7. Remove the clone if all work in it is pushed.
+#      last.
+#   7. Remove what the efforts of the run left, and the clone if all work in it is pushed.
 #
-# If the script gets a signal such as TERM, it stops the build and the reviews, and goes on with step 6.
+# If the script gets a signal such as TERM, it stops the build and the reviews, and goes on with step 6. If it dies in
+# the middle, such as after a power cut, the next "run" or "stop" does what is left: it ends the programs of that run,
+# does steps 5 and 7, and next.sh sets kit-waits. "stop" leaves out the reviews.
 #
-# stdout has the line "<owner/name> TAB <number> TAB <built|waits>" if an issue was claimed and its state is set. The
-# messages go to stderr.
+# A program can leave the tree of processes, such as a server in the background. The script ends one only if its
+# environment has KIT_ALONE_RUN=<word>, which only the programs of this run get. macOS does not show the environment of
+# its own programs, such as /bin/sleep. If such a program works in the folder of the run, the script only names it, and
+# the folder stays. There is one more rule, the one of "effort.sh remove": it also ends a program without this variable
+# if it has no terminal and no parent, and works in a worktree or a folder that an effort of the run made. No script ends
+# a program with a terminal, one that other sessions share, or one with the name claude that is not the session of the
+# run itself.
+#
+# stdout of "run" has the line "<owner/name> TAB <number> TAB <built|waits>" if an issue was claimed and its state is
+# set. The messages go to stderr.
 #
 # Exit codes: 0 done, also with a question, or nothing to do. 1 an error, also if the run failed and its issue has
-# kit-waits. 2 wrong arguments. 3 the config is wrong. 6 another run has the lock.
+# kit-waits, or if status could not read a part. 2 wrong arguments. 3 the config is wrong. 6 another run has the lock, or
+# "stop" prevents runs.
 #
 # The state folder is ${XDG_STATE_HOME:-~/.local/state}/agent-kit/alone. next.sh describes its files machine and starts.
 # This script adds:
 #   lock.<n>      <process ID> TAB <start> of the script that has the lock. The highest number counts, and it is free if
 #                 that program ended.
 #   worker        the same for the part of the script that works now, with all its programs below it
+#   session       the same for the session of Claude Code that builds
+#   run           it is there from the claim to the end: <owner/name> TAB <number> TAB <word of the claim> TAB <start in
+#                 seconds since 1970> TAB <hours>. It is empty while next.sh works. After the reviews, a second line has
+#                 "unreviewed TAB <text>". The line "recovers" says that a later start cleans up after a crash
+#   crashed       the word of a run that died, and then the text about it for the comment of next.sh
+#   ended         <seconds since 1970> TAB <owner/name> TAB <number> TAB <built|waits> of the last end
+#   stopped       it is there after "stop", and holds the time
 #   runs/<word>/  the clone of the run with this word in its claim, and beside it the worktrees of the run
 #   logs/<word>.jsonl and .err  what Claude Code printed, for 30 days
-# shellcheck disable=SC2329 # limited and trap call functions by their names.
+# shellcheck disable=SC2329,SC2154 # limited and trap call functions by their names. common.sh sets some variables.
 set -eu
 
 export LC_ALL=C
@@ -42,6 +64,18 @@ script=alone
 # shellcheck source=skills/cleanup/scripts/common.sh disable=SC1091
 . "$kit/skills/cleanup/scripts/common.sh"
 
+# Usage: save <file of the state folder>, with the content on stdin. After a power cut, the file is the old or the new one.
+save() {
+  cat >"${state:?}/${1:?}.new" && mv "$state/$1.new" "$state/$1"
+}
+
+# Usage: forget <file of the state folder>...
+forget() {
+  for name in "$@"; do
+    rm -f "${state:?}/${name:?}"
+  done
+}
+
 # ---- Programs ----
 
 # Usage: note_program <process ID>. Prints the line that is_running reads.
@@ -52,6 +86,12 @@ note_program() {
 # Says if the program in a file of note_program still runs.
 is_running() {
   noted="$(cat "$1" 2>/dev/null)" || return 1
+  still_runs "$noted"
+}
+
+# Usage: still_runs <line of note_program>. Another program can have the process ID now, and then the start differs.
+still_runs() {
+  noted="$1"
   [ -n "${noted#*"$tab"}" ] && [ "$(note_program "${noted%%"$tab"*}")" = "$noted" ]
 }
 
@@ -98,7 +138,14 @@ family() {
 }
 
 stop_family() {
-  ids="$(family "$1")"
+  # shellcheck disable=SC2046
+  stop_programs $(family "$1")
+}
+
+# Usage: stop_programs <process ID>...
+stop_programs() {
+  ids="$*"
+  starts="$(for id in $ids; do note_program "$id"; done)"
   # shellcheck disable=SC2086
   kill -TERM $ids 2>/dev/null || true
   tries=0
@@ -111,8 +158,92 @@ stop_family() {
     sleep 0.2
     tries=$((tries + 1))
   done
-  # shellcheck disable=SC2086
-  kill -KILL $left 2>/dev/null || true
+  while IFS= read -r line; do
+    ! still_runs "$line" || kill -KILL "${line%%"$tab"*}" 2>/dev/null || true
+  done <<EOF
+$starts
+EOF
+}
+
+# Prints a line for each program of a run that left the tree of processes, and for each other one in its folder:
+#   stop TAB <process ID> TAB <name>              the environment has the word of the run
+#   works|stays TAB <process ID> TAB <name> TAB <reason>  one that nobody may end, and if it works in the folder or not
+# Usage: find_programs <folder> <word>. It fails if the programs cannot be listed.
+find_programs() {
+  read_programs || return 1
+  {
+    print_programs
+    printf 'F%s\n' "$(seen_path "$1")"
+    # Only these two show the environment. It can hold a password, so nothing of it is printed.
+    if [ -r /proc/self/environ ]; then
+      grep -lazxF "KIT_ALONE_RUN=$2" /proc/[0-9]*/environ 2>/dev/null | sed 's|^/proc/\([0-9]*\).*|M\1|' || true
+    else
+      ps -A -E -ww -o pid= -o args= | sed 's/^/E/'
+    fi
+  } | awk -v self="$$" -v shared_names="$shared_programs" -v mark=" KIT_ALONE_RUN=$2 " "$program_rules"'
+    # A session of the owner can be below a shared program that the run started, such as tmux.
+    function reason(pid,    above) {
+      for (above = pid; (above in parent) && !is_init(above); above = parent[above]) {
+        if (above in own) return "it belongs to the command that looks for it"
+        if (never_ends(above) != "") return never_ends(above)
+      }
+      return ""
+    }
+    function is_of_run(pid) {
+      for (; (pid in parent) && !is_init(pid); pid = parent[pid]) if (pid in marked) return 1
+      return 0
+    }
+    function is_below_self(pid) {
+      for (; (pid in parent) && !is_init(pid); pid = parent[pid]) if (pid == self) return 1
+      return 0
+    }
+    kind == "F" { folder = $0 }
+    kind == "M" { marked[$1] = 1 }
+    kind == "E" {
+      pid = $1
+      sub(/^ *[0-9]+ /, "")
+      gsub(/[[:cntrl:]]/, " ")
+      # An argument of a program can have the word too, such as in "grep". The environment comes after the arguments.
+      if ((pid in args) && index($0, args[pid]) == 1 && index(substr($0, length(args[pid]) + 1) " ", mark)) marked[pid] = 1
+    }
+    END {
+      if (!(self in parent)) exit 1
+      # A program of the run can have the process group of this script, so mark_own would hide it.
+      for (pid = self; (pid in parent) && !is_init(pid); pid = parent[pid]) own[pid] = 1
+      for (pid in parent) {
+        if (pid in own || is_below_self(pid)) continue
+        works = (pid in cwd) && inside(cwd[pid], folder)
+        if (is_of_run(pid)) {
+          why = reason(pid)
+          if (why == "") { print "stop\t" pid "\t" comm[pid]; continue }
+        } else if (works) why = "nothing proves that the run started it"
+        else continue
+        print (works ? "works" : "stays") "\t" pid "\t" comm[pid] "\t" why
+      }
+    }'
+}
+
+# Ends the programs of the run that left the tree. Writes a line for each program that works in the folder of the run to
+# $tmp/busy, and names each other one.
+stop_strays() {
+  rounds=0
+  while :; do
+    find_programs "$run" "$word" >"$tmp/programs" || {
+      echo "the programs that work in it are unknown" >"$tmp/busy"
+      return 0
+    }
+    ids="$(sed -n "s/^stop$tab\([0-9]*\).*/\1/p" "$tmp/programs")"
+    # A program can start another one before it ends.
+    [ -n "$ids" ] && [ "$rounds" -lt 3 ] || break
+    # shellcheck disable=SC2086
+    stop_programs $ids
+    rounds=$((rounds + 1))
+  done
+  awk -F "$tab" '$1 != "stays" { print "the program " $2 " (" $3 ") works in it: " ($4 == "" ? "it did not end" : $4) }' \
+    "$tmp/programs" >"$tmp/busy"
+  while IFS="$tab" read -r kind id name reason; do
+    [ "$kind" != stays ] || say "the run started the program $id ($name), and it still runs: $reason"
+  done <"$tmp/programs"
 }
 
 # Usage: limited <time in seconds since 1970> <command> [<argument>...]
@@ -125,7 +256,7 @@ limited() {
   [ -z "$signal" ] || return 143
   "$@" </dev/null &
   worker=$!
-  note_program "$worker" >"$state/worker"
+  note_program "$worker" >"$worker_file"
   naps=0
   early=""
   while kill -0 "$worker" 2>/dev/null; do
@@ -145,14 +276,14 @@ limited() {
   limited_code=0
   wait "$worker" 2>/dev/null || limited_code=$?
   worker=""
-  rm -f "$state/worker"
+  rm -f "${worker_file:?}"
   return "${early:-$limited_code}"
 }
 
 clean_up() {
   if [ -n "$worker" ]; then
     stop_family "$worker"
-    rm -f "$state/worker"
+    rm -f "${worker_file:?}"
   fi
   rm -rf "$tmp"
 }
@@ -354,13 +485,14 @@ You may comment on this issue, its sub-issues and your pull requests, commit and
   done <<EOF
 $(never)
 EOF
-  GIT_TERMINAL_PROMPT=0 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=$((hours * 3600000)) \
+  KIT_ALONE_RUN="$word" GIT_TERMINAL_PROMPT=0 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=$((hours * 3600000)) \
     claude -p "$prompt" --plugin-dir "$kit" --append-system-prompt-file "$tmp/system" \
     --setting-sources project --strict-mcp-config --no-chrome --permission-mode auto --permission-prompts none \
     --output-format stream-json --verbose \
     --settings '{"disableAllHooks":false,"env":{"KIT_ALLOW_MERGE":"","KIT_ALLOW_DEFAULT_BRANCH":""}}' \
     --disallowedTools "$@" >"$log.jsonl" 2>"$log.err" &
   session=$!
+  note_program "$session" >"$state/session"
   # If auto mode is not there, the session starts in another mode without an error.
   while kill -0 "$session" 2>/dev/null; do
     mode="$(session_mode)"
@@ -415,12 +547,14 @@ list_pulls() {
   done <"$tmp/open" >"$tmp/pulls"
 }
 
+no_reviews="If the run has open pull requests, their review is missing. Run \`review.sh\` of the kit for each one."
+
 # Sets unreviewed to a sentence if a pull request has no review.
 review_all() {
   unreviewed=""
   [ -e "$clone/.git" ] || return 0
   if ! limited "$(($(date +%s) + 300))" list_pulls; then
-    unreviewed="If the run has open pull requests, their review is missing. Run \`review.sh\` of the kit for each one."
+    unreviewed="$no_reviews"
     return 0
   fi
   while read -r pull <&3; do
@@ -462,6 +596,16 @@ unpushed() {
       *) git_in "$clone" log --no-color --oneline "$ref" --not --remotes || echo "git log failed" ;;
     esac
   done <"$tmp/refs"
+}
+
+# Writes to $tmp/unpushed what would get lost with the folder of the run.
+note_unpushed() {
+  : >"$tmp/unpushed"
+  if [ -e "$clone/.git" ]; then
+    unpushed >"$tmp/unpushed" 2>&1
+  elif [ -n "$(ls -A "$run" 2>/dev/null)" ]; then
+    echo "it has no clone, so its content is unknown" >"$tmp/unpushed"
+  fi
 }
 
 # Says if the run wrote its last comment, which alone.md asks for: one with the mark and a line "Run ended:" after the
@@ -514,15 +658,28 @@ write_comment() {
     esac
     echo "Claude Code probably refused the comment. Its text waits in the log."
   fi
+  what_is_left
+  printf '\n%s\n' "$todo"
+  ended_efforts
+}
+
+what_is_left() {
   [ -z "$unreviewed" ] || printf '\n%s\n' "$unreviewed"
   [ ! -e "$log.jsonl" ] ||
     printf '\n%s\n' "The log is \`logs/$word.jsonl\` in the state folder of the kit on the machine \`$machine\`."
   [ ! -s "$tmp/unpushed" ] ||
-    echo "Work that is not pushed is on the same machine, in \`runs/$word\` beside the logs."
-  printf '\n%s\n' "$todo"
-  # A later run asks if this one still runs, unless it finds this line.
-  sh "$kit/skills/cleanup/scripts/effort.sh" list | awk -F "$tab" -v run="$run/" '
-    index($4 "/", run) == 1 { print (count++ ? "" : "\n") "Run ended: " $1 }'
+    printf '\n%s\n' "Work that is not pushed is on the machine \`$machine\`, in \`runs/$word\` in the state folder of the kit."
+}
+
+# A later run asks if this one still runs, unless it finds these lines.
+ended_efforts() {
+  list_efforts "$run" | awk '{ print (NR == 1 ? "\n" : "") "Run ended: " $1 }'
+}
+
+# Usage: list_efforts <folder>. Prints the ID and the status of each effort whose project is below it.
+list_efforts() {
+  sh "$kit/skills/cleanup/scripts/effort.sh" list | awk -F "$tab" -v folder="$1/" '
+    index($4 "/", folder) == 1 { print $1, $2 }'
 }
 
 # Writes the state of the issue on GitHub.
@@ -545,6 +702,146 @@ settle() {
   }
 }
 
+# Removes the things of each effort that did not finish, and writes what stays to $tmp/kept.
+remove_efforts() {
+  : >"$tmp/kept"
+  list_efforts "$run" >"$tmp/efforts"
+  while read -r effort status; do
+    [ "$status" != finished ] || continue
+    if sh "$kit/skills/cleanup/scripts/effort.sh" remove "$effort" >"$tmp/removed" 2>"$tmp/error" </dev/null; then
+      # stop_strays names the programs in the clone.
+      sed -n -e "/${tab}it works in the project folder/d" -e "s/^kept$tab/$effort: /p" "$tmp/removed" | tr '\t' ' ' >>"$tmp/kept"
+    else
+      echo "$effort: $(tail -n 1 "$tmp/error")" >>"$tmp/kept"
+    fi
+  done <"$tmp/efforts"
+}
+
+# Removes the folder of the run and the things of its efforts, but nothing that holds work.
+clear_run() {
+  limited "$(($(date +%s) + 600))" remove_efforts || echo "The things of its efforts are not all removed" >>"$tmp/kept"
+  stop_strays
+  # Since the last look, a program can have made a commit.
+  note_unpushed
+  if [ -s "$tmp/unpushed" ]; then
+    say "$run stays, because it has work that is not pushed:"
+    sed -n '1,50s/^/  /p' "$tmp/unpushed" >&2
+  fi
+  if [ -s "$tmp/busy" ]; then
+    say "$run stays:"
+    sed 's/^/  /' "$tmp/busy" >&2
+  fi
+  if [ ! -s "$tmp/unpushed" ] && [ ! -s "$tmp/busy" ]; then
+    rm -rf "${state:?}/runs/${word:?}"
+    # An effort keeps a worktree for its ignored files. Now that is gone too.
+    [ ! -s "$tmp/kept" ] || limited "$(($(date +%s) + 600))" remove_efforts || true
+  fi
+  if [ -s "$tmp/kept" ]; then
+    say "these things of its efforts stay. To remove them, use /kit:cleanup:"
+    sed 's/^/  /' "$tmp/kept" >&2
+  fi
+}
+
+# Usage: read_run <repo> <number> <word>. It fails if one of them is not clear.
+read_run() {
+  repo="$1"
+  number="$2"
+  word="$3"
+  # The path of the clone, which the end deletes, comes from these values.
+  case "$repo" in
+    *[!A-Za-z0-9._/-]* | [./]* | */*/* | */ | */. | */..) return 1 ;;
+    */*) ;;
+    *) return 1 ;;
+  esac
+  case "$number" in '' | *[!0-9]*) return 1 ;; esac
+  case "$word" in '' | *[!0-9a-f]*) return 1 ;; esac
+  run="$state/runs/$word"
+  clone="$run/${repo#*/}"
+  log="$state/logs/$word"
+}
+
+# The same for the first line of the file run. Also sets began and hours.
+read_run_file() {
+  repo="" number="" word="" began="" hours=""
+  IFS="$tab" read -r repo number word began hours 2>/dev/null <"$state/run" || true
+  read_run "$repo" "$number" "$word" || return 1
+  case "$began" in '' | 0* | *[!0-9]*) return 1 ;; esac
+  case "$hours" in '' | 0* | *[!0-9]*) return 1 ;; esac
+}
+
+write_run_file() {
+  printf '%s\t%s\t%s\t%s\t%s\n' "$repo" "$number" "$word" "$began" "$hours" | save run
+}
+
+# Usage: add_to_run_file <line>
+add_to_run_file() {
+  { cat "$state/run" && printf '%s\n' "$1"; } | save run
+}
+
+# Does what is left of a run whose script died. next.sh sets the state of the issue later, because only it can tell if
+# the issue still belongs to this run.
+# Usage: recover [<why no review starts>]
+recover() {
+  for file in "$state/worker" "$state/session"; do
+    if is_running "$file"; then
+      say "an earlier run died, but its programs still work below the process $(cut -f 1 "$file"). They end now"
+      stop_family "$(cut -f 1 "$file")"
+      ! is_running "$file" || die 6 "the process $(cut -f 1 "$file") does not end"
+    fi
+  done
+  forget worker session
+  [ -s "$state/run" ] || return 0
+
+  if ! read_run_file; then
+    say "$state/run: its first line is not clear, such as after a power cut, so nobody knows which run died. If it left a folder in $state/runs, the folder stays, and alone.sh status shows it"
+    save run </dev/null
+    return 0
+  fi
+  add_to_run_file recovers
+  machine="$(cat "$state/machine")"
+  say "$repo#$number: the run $word did not come to its end"
+  stop_strays
+  if grep -q "^unreviewed$tab" "$state/run"; then
+    unreviewed="$(sed -n "s/^unreviewed$tab//p" "$state/run")"
+  elif [ -n "${1:-}" ]; then
+    unreviewed="$1"
+  else
+    branch="$(git_in "$clone" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" || branch=""
+    branch="${branch#origin/}"
+    review_all
+    [ -z "$signal" ] || exit 1
+    add_to_run_file "unreviewed$tab$unreviewed"
+  fi
+  note_unpushed
+  {
+    echo "$word"
+    what_is_left
+    ended_efforts
+  } | save crashed
+  clear_run
+  # With an empty file, the claim still has to be cleared.
+  save run </dev/null
+}
+
+# Says if next.sh could see the issue of the crashed run, because it looks only in the repos of the config. If not, it
+# still succeeds if the issue has no kit-working, such as after the owner removed it.
+# Usage: crashed_issue_is_clear. It needs the global config in $tmp/config.
+crashed_issue_is_clear() {
+  lost="$(awk -F "$tab" 'NR == FNR { if (FNR == 1) word = $1; next } $4 == word { found = $2 "/issues/" $3 } END { print found }' \
+    "$state/crashed" "$state/starts" 2>/dev/null)" || lost=""
+  [ -n "$lost" ] || return 0
+  ! setting start.repo | grep -qixF -- "${lost%/issues/*}" || return 0
+  died="${lost%/issues/*}#${lost##*/}: its run died, and the repo is not in the config any more, so its state is not set"
+  if ! limited "$(($(date +%s) + 60))" gh api "repos/$lost/labels" --jq '.[].name' >"$tmp/labels" 2>/dev/null; then
+    # GitHub answers 404 for a deleted repo, but also for one that this account cannot read any more.
+    say "$died. GitHub did not give its labels. If the network or the access is the problem, use this command again later. If the repo or the issue is gone, delete the file $(quote "$state/crashed"). Then use this command again"
+    return 1
+  fi
+  grep -qx kit-working "$tmp/labels" || return 0
+  say "$died. Remove the label kit-working there, or add the repo to the config again. Then use this command again"
+  return 1
+}
+
 # ---- run ----
 
 # It exits and never returns, so the shell reads nothing more of this file, which an update of the kit can change during
@@ -565,30 +862,41 @@ run() {
   mkdir -p "$state/runs" "$state/logs" || die 1 "$state: it cannot be made"
   state="$(cd "$state" && pwd -P)"
   take_lock
-  # After a crash of the script, its session can go on alone, and next.sh must not run beside it.
-  ! is_running "$state/worker" ||
-    die 6 "an earlier run ended, but its programs still run below the process $(cut -f 1 "$state/worker")"
+  # Only after the lock: stop writes this file first, and then looks at the lock.
+  [ ! -e "$state/stopped" ] || die 6 "it was stopped at $(cat "$state/stopped"). To allow runs again, use: alone.sh start"
+  recover
   find "$state/logs" -type f -mtime +30 -exec rm -f {} +
 
+  # Until GitHub shows the new labels, next.sh would take the last issue for one without a run.
+  last_end="$(cut -f 1 "$state/ended" 2>/dev/null)" || last_end=0
+  case "$last_end" in '' | 0* | *[!0-9]*) last_end=0 ;; esac
+  past="$(($(date +%s) - last_end))"
+  if [ "$past" -ge 0 ] && [ "$past" -lt 60 ]; then
+    say "the last run ended a moment ago. The next one waits $((60 - past)) seconds, until GitHub shows the new labels"
+    limited "$(($(date +%s) + 120))" sleep "$((60 - past))" || exit 1
+  fi
+
   began="$(date +%s)"
+  save run </dev/null
   hours="$(setting start.hours)"
   limited "$((began + hours * 3600))" sh "$here/next.sh" >"$tmp/next" || code=$?
   case "$code" in
     0) ;;
-    4 | 5) exit 0 ;;
+    4 | 5)
+      crashed_issue_is_clear || exit 1
+      forget run crashed
+      exit 0
+      ;;
     124) die 1 "GitHub gave no answer in $hours hours" ;;
     *) exit 1 ;;
   esac
+  crashed_issue_is_clear || true
+  forget crashed
   IFS="$tab" read -r repo number _ <"$tmp/next"
-  word="$(tail -n 1 "$state/starts" | cut -f 4)"
-  # The path of the clone, which the end deletes, comes from these values.
-  case "$repo $number $word" in
-    *[!A-Za-z0-9._/\ -]* | */../* | *" ") die 1 "next.sh gave no clear answer" ;;
-  esac
+  read_run "$repo" "$number" "$(tail -n 1 "$state/starts" | cut -f 4)" || die 1 "next.sh gave no clear answer"
   machine="$(cat "$state/machine")"
-  run="$state/runs/$word"
-  clone="$run/${repo#*/}"
-  log="$state/logs/$word"
+  # The file comes first, because status takes a folder for an old one if this file names another run.
+  write_run_file
   mkdir "$run"
   say "$repo#$number: the run $word starts"
 
@@ -596,19 +904,22 @@ run() {
   [ "$code" -ne 0 ] || mv "$tmp/repo-config" "$tmp/config"
   hours="$(setting start.hours)"
   label="$(setting start.label)"
+  write_run_file
   end="$((began + hours * 3600))"
   [ "$code" -ne 0 ] || limited "$end" prepare || code=$?
   if [ "$code" -eq 0 ]; then
     branch="$(cat "$tmp/branch")"
     limited "$end" build || code=$?
   fi
+  forget session
   judge "$code"
   [ -z "$why" ] || say "$repo#$number: $why"
 
+  stop_strays
   review_all
+  add_to_run_file "unreviewed$tab$unreviewed"
   [ -z "$unreviewed" ] || say "$repo#$number: $unreviewed"
-  : >"$tmp/unpushed"
-  [ ! -e "$clone" ] || unpushed >"$tmp/unpushed" 2>&1
+  note_unpushed
 
   # From here on, a signal would leave a wrong state on GitHub.
   trap '' HUP INT TERM
@@ -616,28 +927,109 @@ run() {
   if [ "$outcome" = built ] && [ -z "$unreviewed" ]; then result=built; else result=waits; fi
   limited "$(($(date +%s) + 300))" settle ||
     die 1 "$repo#$number: GitHub did not take the state. The next start sets kit-waits. The clone stays in $run"
+  forget run
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$repo" "$number" "$result" | save ended
   printf '%s\t%s\t%s\n' "$repo" "$number" "$result"
-
-  if [ -s "$tmp/unpushed" ]; then
-    say "$run stays, because it has work that is not pushed:"
-    sed -n '1,50s/^/  /p' "$tmp/unpushed" >&2
-  else
-    rm -rf "$run"
-  fi
+  clear_run
   [ "$outcome" != failed ] || exit 1
   exit 0
 }
 
-if [ "$*" != run ]; then
-  say "Usage: alone.sh run"
-  exit 2
-fi
+# ---- stop and start ----
+
+# Prints how many seconds GitHub can still need until it shows the last claim, at most 60. The file starts changes right
+# after a claim. While the file run is empty, nobody knows when the claim came.
+# Usage: claim_needs <the program that stop ended, or nothing>
+claim_needs() {
+  age=60
+  if [ -s "$state/run" ]; then
+    [ ! -e "$state/starts" ] || age="$(($(date +%s) - $(date -r "$state/starts" +%s)))"
+  elif [ -e "$state/run" ]; then
+    age="$(($(date +%s) - $(date -r "$state/run" +%s)))"
+    if [ -n "$1" ] || is_running "$state/worker" || [ "$age" -lt 600 ]; then age=0; fi
+  fi
+  [ "$age" -ge 0 ] || age=0
+  [ "$age" -le 60 ] || age=60
+  echo "$((60 - age))"
+}
+
+stop() {
+  mkdir -p "$state" || die 1 "$state: it cannot be made"
+  state="$(cd "$state" && pwd -P)"
+  date -u +%Y-%m-%dT%H:%M:%SZ >"$state/stopped"
+  present="$(read_run_file && echo "$repo#$number")" || present=""
+  told=""
+  naps=0
+  until (take_lock 2>/dev/null); do
+    lock="$state/lock.$(newest_lock)"
+    if is_running "$lock" && [ "$(cat "$lock")" != "$told" ]; then
+      told="$(cat "$lock")"
+      say "the run${present:+ of $present} ends now. It also sets the state of its issue, so this can take some minutes"
+      kill -TERM "${told%%"$tab"*}" 2>/dev/null || true
+    fi
+    naps=$((naps + 1))
+    [ "$naps" -lt 1800 ] ||
+      die 1 "the process ${told%%"$tab"*} did not end in 30 minutes. End it with: kill -KILL ${told%%"$tab"*}. Then use alone.sh stop again"
+    sleep 1
+  done
+
+  shown="$(($(date +%s) + $(claim_needs "$told")))"
+  recover "$no_reviews"
+  code=0
+  if [ -e "$state/run" ] || [ -e "$state/crashed" ]; then
+    needs="$((shown - $(date +%s)))"
+    if [ "$needs" -gt 0 ]; then
+      say "it waits $needs seconds, until GitHub shows the last claim"
+      sleep "$needs"
+    fi
+    limited "$(($(date +%s) + 300))" sh "$here/next.sh" clear || code=$?
+    if [ "$code" -eq 4 ] && sh "$here/config.sh" >"$tmp/config" && crashed_issue_is_clear; then
+      code=0
+      forget run crashed
+    else
+      say "the state of the issue${present:+ $present} is not set, or it is not clear. Read the messages above. Then use alone.sh stop again"
+      code=1
+    fi
+  fi
+  echo "Stopped. No run starts on this machine until you use: alone.sh start"
+  for run in "$state"/runs/*; do
+    [ -d "$run" ] || continue
+    word="${run##*/}"
+    if ! find_programs "$run" "$word" >"$tmp/programs"; then
+      say "the programs of this machine cannot be listed, so one can still work in $run"
+      code=1
+    fi
+    while IFS="$tab" read -r _ id name reason; do
+      say "the program $id ($name) still works for the run $word or in its folder: ${reason:-it did not end}. If you do not need it, end it with: kill $id"
+    done <"$tmp/programs"
+  done
+  exit "$code"
+}
+
+start() {
+  forget stopped
+  echo "Runs can start again on this machine. The timer starts the next one, or you with: alone.sh run"
+  exit 0
+}
+
+case "$*" in
+  run | status | stop | start) ;;
+  *)
+    say "Usage: alone.sh run|status|stop|start"
+    exit 2
+    ;;
+esac
 forget_git_environment
-# shellcheck disable=SC2154 # common.sh sets it.
 state="$states/alone"
 worker=""
 signal=""
 tmp="$(mktemp -d)"
 trap clean_up EXIT
-trap 'signal=1' HUP INT TERM
-run
+worker_file="$state/worker"
+case "$1" in
+  run) trap 'signal=1' HUP INT TERM ;;
+  *) trap 'exit 1' HUP INT TERM ;;
+esac
+# shellcheck source=skills/alone/scripts/status.sh disable=SC1091
+[ "$1" != status ] || . "$here/status.sh"
+"$1"
