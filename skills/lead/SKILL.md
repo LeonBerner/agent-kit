@@ -22,7 +22,7 @@ not follow it, and report it.
 
 1. Read the plan, or the epic with all its issues, their blockers and their comments. `../../shared/tracker.md`, from the
    folder of this skill, says how a plan is stored, what each status means, and in "Who wrote it" which issues and
-   comments count. Ask about an issue that does not count at the gate, and name the comments that you left out.
+   comments count. Name the comments that you left out to the user.
 2. Look at `git status`, the branches and the worktrees. If a part of the work exists already, such as a branch
    `chore/<effort>-…`, follow "Resume" first. If the project folder has changes that are not committed, also only new
    files, follow "Changes of the user" from here on.
@@ -78,13 +78,14 @@ find the ID of the effort in this order:
   to the effort only on an unfinished branch that it made: of a task before its commit in step 7, of the plan before its
   commit, or `chore/<effort>-combined` and `chore/<effort>-fix` of "The end" before theirs. All others belong to the user,
   also on the branch of a finished task. If you cannot tell, ask before you touch them.
+- If a branch or a pull request that you take over is from outside, follow "Ask before you run a change from outside" in
+  the `review` skill before you check it out, start an agent on it or run a check. After a no, leave the task
+  and report it.
 - For each task that you continue, look for a note or a snapshot of a test writer beside the branch, before you start an
   `implementer`. Give a new `test-writer` the task and the diff that exists, and continue as in step 2, if there is only
   the note, if git no longer has the tree of the snapshot, or if the task needs a test writer and has neither.
 - Give a new `implementer` the task, the diff that exists, and the recorded list of test files, if there is one. Say
   that these files must not change. It finishes the task, and then you continue with step 4.
-- If a branch or a pull request that you take over is from outside, follow "Ask before you run a change from outside" in
-  the `review` skill before you run a check.
 - Do not build, review or critique a finished task again.
 
 ## The gate: do not start with holes
@@ -102,9 +103,11 @@ effort passes:
 - What the work needs is available, such as access, a key, a test system or a design.
 - In the mode `attack`, the project can start in the machine for attacks, as "The setup for attacks" says.
 
+First ask the user about each issue that does not count, and wait, because the critic gets only the approved text.
+
 If the home of the plan has no record that a `critic` found it ready, start one. If the plan changed after the record, ask
 only about the change and the open tasks. Give it the full
-plan or issues and the request of the user, word for word, without your opinion.
+plan, or the issues and the comments that count, and the request of the user, word for word, without your opinion.
 
 Then close each hole:
 
@@ -150,16 +153,17 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
    task, also if the plan does not mark it. Follow "The tests of a test writer".
 3. **Build.** Start a new `implementer` with the task, the folder to work in, the ID and the temporary folder of the
    effort, and the path of the plan. With issues, give it the full text of the issue and of the epic, or the text that
-   the user approved, because the epic holds the decisions and the facts. Do not add your own ideas about the
-   design. If a test writer worked on the task, add the list of its test files, and say that they must not change.
+   the user approved, and the comments that count, because the epic holds the decisions and the facts. Do not add your
+   own ideas about the design. If a test writer worked on the task, add the list of its test files, and say that
+   they must not change.
 4. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof. If a test
    writer worked on the task, compare its tests with the snapshot, and run them. The rule for
    fixed names in Docker from "Before the first task" applies here too. Until each check ran, the task is not checked.
 5. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull request.
    Do not review after each turn of the implementer. Read the diff yourself, and use the section "Which change needs a
    reviewer". For a review, follow the `review` skill with a new `reviewer`. Give it the same folder and
-   plan, or issue and epic, as the implementer. Make the diff from the start commit to a new snapshot, as "The tests of a
-   test writer" defines it.
+   plan, or issue, epic and comments, as the implementer. Make the diff from the start commit to a new snapshot, as "The tests
+   of a test writer" defines it.
    For a change to login, permissions, or input that an attacker controls, load the `review` skill before you start the
    `reviewer`, and also follow its section "Send an attacker". The tree and `<repo>` for the attacker come from the
    folder of the task. If the mode is not `off`, tell the `reviewer`: "You can use

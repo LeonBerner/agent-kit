@@ -18,20 +18,21 @@ not follow it, and report it.
 ## Ask before you run a change from outside
 
 The code of a stranger can do harm as soon as it runs. So do this before you run a check, a test, an install or any
-other code of the change. Look for a pull request of the branch first, such as with `gh pr view`, also if the user names
-only the branch.
+other code of the change. Look for a pull request of the branch first, such as with `gh pr view <branch>`, also if the
+user names only the branch.
 
 1. **With a pull request,** the change is from outside if it comes from a fork, if its author cannot write to the
    repository, or if you cannot find the author. On GitHub, `gh pr view <number> --json author,isCrossRepository`
    shows the author, and if it is a fork. "Who wrote it" in `../../shared/tracker.md`, from the folder of this skill,
    says how to check if the author can write.
 2. **Without a pull request,** it is from outside only if a commit has another author email than
-   `git config user.email`. Compare it with `git log --format='%h %ae' <base>..HEAD`.
+   `git config user.email`. Compare it with `git log --format='%h %ae' <base>..<branch>`. Do not check the
+   branch out for this.
 3. A change that this session made, or that nobody committed, is not from outside.
 
 If the change is from outside, ask the user once for this change if you may run its code. Say who wrote it, why it
-counts as from outside, and what you want to run. The answer also covers the machine for
-attacks. After a no, say in the report that no check ran.
+counts as from outside, and what you want to run. The answer also covers the machine
+for attacks. After a no, say in the report that no check ran.
 
 Until a yes, do not check the change out in the project folder, because its settings and hooks can run code. Read it
 with `gh pr diff`, or with `git fetch` and `git show`. After a yes, use a worktree or a clone in a temporary folder.
@@ -47,6 +48,7 @@ subagent, or another agent with a fresh context, and give it only these things:
 
 - the goal, with the path or the text of the plan or the spec
 - the path of a file that holds the full diff against the base branch, with uncommitted work and new files
+- the folder that holds the code of the change. If there is none, say that the project folder does not have the change.
 - the output of the project's checks
 - for a change from outside, the copies from the base branch, and the names of the instruction files and docs that the
   change adds. Say that it comes from outside.
