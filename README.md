@@ -165,7 +165,8 @@ nobody can answer, such as in a run with `-p`, the command does not run. With th
 `permissions.ask` in your own settings still asks.
 
 This check is a help too, and not a border. For example, it does not see a merge in a script or in `bash -c`, after a
-heredoc, through `gh api`, with an alias of your own, or as a push to the default branch.
+heredoc, behind a wrapper such as `sudo`, `env`, `xargs` or `timeout`, through `gh api`, with an alias of your own, or as
+a push to the default branch.
 
 ## Choose what the attacker does
 

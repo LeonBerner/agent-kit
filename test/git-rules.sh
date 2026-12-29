@@ -182,6 +182,7 @@ for merge in "gh pr merge 1" "cd $work && gh pr merge --auto --squash 1" "gh pr 
   "git push\ngh pr merge -R owner/repo 1" "gh pr merge 1 --repo=owner/repo" "gh -R owner/repo pr merge 1" \
   "gh pr --repo owner/repo merge 1" "gh pr merge --subject 'fix: a' \\\\\n  1" "KIT_ALLOW_MERGE=1 gh pr merge 1" \
   "gh pr merge \\\"1\\\" --body \\\"say \\\\\\\"hi\\\\\\\" \\\\\\\\ é\\\"" "if true; then gh pr merge 1; fi" \
+  "if gh pr merge 1; then echo ok; fi" "until gh pr merge 1; do sleep 30; done" \
   "fj pr merge 1" "tea pulls merge 1" "tea pull m 1" "tea pr merge --style squash 1"; do
   asks "a pull request (1)" "$merge"
 done
@@ -196,6 +197,7 @@ for merge in "gh pr merge" "gh pr merge --body" "for n in 1 2; do gh pr merge \$
   asks "a pull request" "$merge"
 done
 for other in "gh pr view 1" "gh pr view merge" "gh pr -R" "gh pr list --search 'pr merge'" "gh stack view" \
+  "gh pr merge --help" "gh pr merge 1 -h" "glab mr merge --help" "gh stack merge --help" \
   "gh stack submit" "glab mr view 5" "glab mr create --title merge" "tea pr list" "git merge work" "ls" \
   "echo \\\"gh pr merge 1\\\"" "git commit -m 'docs: run it; gh pr merge 1; done'" "git status # gh pr merge 1" \
   "gh pr create --title x --body-file - <<'E'\ngh pr merge 1\nE"; do

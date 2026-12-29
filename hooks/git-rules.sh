@@ -96,7 +96,7 @@ check_branch() {
 
 # Reads the words of a simple command, and adds what it merges to "merges".
 check_merge() {
-  while case "${1:-}" in then | do | else | "{" | ! | time | command) ;; *) false ;; esac do shift; done
+  while case "${1:-}" in if | elif | while | until | then | do | else | "{" | ! | time | command) ;; *) false ;; esac do shift; done
   [ $# != 0 ] || return 0
   words="${1##*/}"
   shift
@@ -115,6 +115,9 @@ check_merge() {
       *) words="$words $1" ;;
     esac
     shift
+  done
+  for word; do
+    case "$word" in --help | -h) return 0 ;; esac
   done
   # A branch counts only as the first word, because a later word can be the value of an option.
   name="${1:-}"
