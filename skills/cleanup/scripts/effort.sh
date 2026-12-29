@@ -464,13 +464,25 @@ begin() {
   note_caches
 }
 
+# In a shared folder such as /tmp, another user can put a folder or a link at this path before.
+make_folder_again() {
+  if [ -e "$folder" ] || [ -L "$folder" ]; then
+    [ -n "$(find "$folder" -prune -type d -user "$(id -u)" 2>/dev/null)" ] ||
+      die 1 "nothing changed in the effort $id, because $folder is a link, not a folder, or of another user. Look at it, and begin a new effort"
+    return 0
+  fi
+  mkdir -p "${folder%/*}"
+  # Without -p, this fails if somebody made the path since the check.
+  mkdir "$folder"
+}
+
 resume() {
   find_effort "$1"
   refuse_finished
   refuse_other_session
-  note_session
   folder="$(values folder "$state")"
-  mkdir -p "$folder"
+  make_folder_again
+  note_session
   set_status running
   print_effort
 }

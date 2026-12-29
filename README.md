@@ -107,6 +107,50 @@ This turns off the `Co-Authored-By` trailer, the pull request text and the sessi
 Code 2.1.281 or later. If a project wants attribution, set `attribution` in its `.claude/settings.json`,
 which has priority over the user settings.
 
+### Let agents write in the folder of an effort
+
+`/kit:lead` makes a temporary folder for each effort, `kit-<name>-<random>`, and its agents write there. In a permission
+mode that asks, such as `default` or `acceptEdits`, Claude Code asks for each of these files, and `dontAsk` refuses
+them. This rule allows them, for the main session and for its agents. On macOS:
+
+```json
+{
+  "permissions": {
+    "allow": ["Edit(//private/var/folders/*/*/T/kit-*-*/**)"]
+  }
+}
+```
+
+On Linux, the rule is `Edit(//tmp/kit-*-*/**)`.
+
+**Compare the rule with your folder,** because `TMPDIR` can name another place. The folder that `effort.sh begin` prints
+decides. It is directly below the path that this command prints. Let Claude run the command, because Claude Code can use
+another `TMPDIR` in a sandbox than your terminal:
+
+```sh
+(cd "${TMPDIR:-/tmp}" && pwd -P)
+```
+
+If that is another place, take this path, put one more `/` before it, and add `/kit-*-*/**` after it.
+
+The rule lets each session of Claude Code create, change and read files in the folder of each effort, with the file tools
+and with a redirect such as `echo x > <file>`. It does not cover a file beside such a folder, also not through `..` or a
+link. `/kit:lead` has the instruction to make its worktrees outside this folder, so that edits to the code of your
+project still ask. If it makes one there anyway, the rule also covers that code.
+
+The rule goes by the name only. On Linux, `/tmp` is shared, so another user can also make a folder with such a name
+there.
+
+Claude Code still asks, or refuses in `dontAsk`, in these cases:
+
+- **Commands that read, such as `cat` and `ls`:** to allow them too, add the same rule with `Read` in place of `Edit`.
+- **Commands that change files, such as `mkdir`, `cp` and `rm`:** only `acceptEdits` runs them without a question.
+- **Scripts and other programs that write there:** they need a rule of their own, such as for `Bash`.
+- **The short path on macOS:** the rule does not match `/var/folders/…` without `/private`, as `$TMPDIR` has it.
+
+This is what Claude Code 2.1.352 did on macOS. Its docs do not promise that an `Edit` rule also covers the Read tool, or
+that `acceptEdits` runs these commands there, so another version can differ. The rule for Linux is not tested.
+
 ## What is in it
 
 | Part | Use |
