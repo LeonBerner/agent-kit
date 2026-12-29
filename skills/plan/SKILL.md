@@ -110,8 +110,8 @@ approve the plan. Skip it only for a plan with one small task.
 ## The plan
 
 The plan becomes an epic with linked issues if the repository is on GitHub, GitLab or Forgejo. If not, it becomes a markdown
-file. Read `../../shared/tracker.md`, from the folder of this skill, before you save it. Show the user the plan in this form
-first, in both cases:
+file. Read `../../shared/tracker.md`, from the folder of this skill, before you save it. "Which style applies" in the
+`writing` skill says in which style to write. Show the user the plan in this form first, in both cases:
 
 ```markdown
 # <Effort>
@@ -133,7 +133,7 @@ F1. What the tasks rely on and the project does not show, such as a column in an
 For a prototype, give the branch and the commit, never the link to a Claude artifact.
 
 ## Tasks
-### 1. <Conventional Commit title>
+### 1. <Title in the format of the repo or the user, or else a Conventional Commit title>
 - Covers: R1
 - Status: open
 - Depends on: nothing

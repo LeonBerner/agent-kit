@@ -111,7 +111,7 @@ which has priority over the user settings.
 
 | Part | Use |
 | --- | --- |
-| `/kit:writing` | Write in about 80% Simplified Technical English |
+| `/kit:writing` | Write in the style of the repo, or in [your own](#use-another-style). Without both, write in about 80% Simplified Technical English |
 | `/kit:plan` | Spar about an effort, resolve the open questions, and split it into tasks that a person can review. Saves an epic with linked issues, or a markdown file |
 | `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer for each task, a test writer first if the task is risky, and a reviewer before the pull request if the change needs one. If you allow it, it writes the status to the issues and closes them after the merge. After the reviewer, an attacker looks at a change to login, permissions, or input that an attacker controls. At the end, it removes what the effort left on the machine, and reports what stays and how much the shared caches grew. Claude cannot start it by itself, so type the command |
 | `/kit:implement` | Design and write code with a domain core, ports and adapters |
@@ -134,8 +134,27 @@ which has priority over the user settings.
 | `kit:reviewer` | The agent that `/kit:review` starts, with read-only tools and a fresh context |
 | `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. Without a machine, it runs nothing and lists the openings that it sees. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
-| `hooks/git-rules.sh` | Block a commit on the default branch, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit or a commit with a link to a Claude artifact |
+| `hooks/git-rules.sh` | Block a commit on the default branch, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit, [unless you use another format](#use-another-style), or a commit with a link to a Claude artifact |
 | `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question. If the hook fails, [the call is blocked](#if-each-command-is-blocked) |
+
+## Use another style
+
+The kit writes in about 80% Simplified Technical English, and gives commits and pull requests the title of a
+Conventional Commit. Another style wins, in this order:
+
+1. **The style of a repo:** describe it in its `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, a style guide in `docs/`, a
+   template for issues or pull requests, or a config such as commitlint.
+2. **Your own style:** describe it in `~/.claude/CLAUDE.md`. It applies in each repo that documents none.
+
+If your style leaves a point open, the kit decides that point.
+
+A hook checks the titles, and it cannot read your style. If your titles are not Conventional Commits, also set
+[`KIT_ANY_TITLE`](#turn-off-a-check-in-a-project):
+
+- **For the format of a repo:** in the `.claude/settings.json` of that project.
+- **For your own format:** in `~/.claude/settings.json`. This turns the title check off in all projects.
+
+Until then, Claude gets a message after each commit. The message says not to rewrite a title that follows your format.
 
 ## Turn off a check in a project
 

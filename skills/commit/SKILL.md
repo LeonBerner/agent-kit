@@ -6,7 +6,8 @@ description: The user's rules for branches, commits and pull request titles. Use
 
 # Commit
 
-If the project has its own commit rules, follow those rules.
+If the project has its own commit rules, follow those rules. "Which style applies" in the `writing` skill says where to
+look for a format of titles and a style of text, and which one wins. Read it before you write a message.
 
 1. Commit and push only when the user asks.
 2. If you are on the default branch, create a branch first. A repo with no commits is the exception.
@@ -14,8 +15,9 @@ If the project has its own commit rules, follow those rules.
 4. Make sure that the diff holds no secret.
 5. Run the checks that the project names for a commit. If you skip a check, say so.
 6. Write the message:
-   - Use a Conventional Commit title, such as `fix(auth): reject an expired token`.
+   - Use the title format that applies. The one of the kit is a Conventional Commit, such as
+     `fix(auth): reject an expired token`.
    - Say in the body why the change exists. The diff already shows what changed.
-   - Follow the `writing` skill.
-7. Use a Conventional Commit as the title of a pull request too. A squash merge makes it the commit
-   title.
+   - Write it in the style that applies.
+7. Use the same format for the title of a pull request, unless the project or the user has another one for it. A squash
+   merge makes it the commit title.

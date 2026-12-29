@@ -174,8 +174,12 @@ require_title() {
   [ -n "$1" ] || return 0
   ! printf '%s\n' "$1" |
     grep -Eq "^(($types)(\([^()]+\))?!?: [^ ]|(fixup|squash|amend)! |Merge |Revert )" || return 0
-  block "The title '$1' is not a Conventional Commit. Change it with '$2' to 'type(scope): summary'. \
-The types are $(printf '%s' "$types" | sed 's/|/, /g')."
+  # Without the last line of "block", because Claude would then stop and ask also for a title in the format of the repo.
+  printf '%s\n' "The title '$1' is not a Conventional Commit. If it follows a format that the repo documents, or that the \
+user's own instructions ask for, do not rewrite it, and go on. Tell the user that they can turn this check off with \
+KIT_ANY_TITLE=1 under 'env' in .claude/settings.json, or for all projects in ~/.claude/settings.json. \
+If not, change it with '$2' to 'type(scope): summary'. The types are $(printf '%s' "$types" | sed 's/|/, /g')." >&2
+  exit 2
 }
 
 commands="$(simple_commands)"
