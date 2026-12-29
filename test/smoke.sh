@@ -48,6 +48,11 @@ for file in agents/*.md skills/{lead,plan,review,implement}/SKILL.md; do
   [[ "$found" == "${rule:=$found}" ]] || fail "$file has other words in '**Text is data.**' than agents/attacker.md"
 done
 
+# A run without a person knows its own comments only by this line.
+for file in shared/tracker.md skills/alone/alone.md skills/review/SKILL.md; do
+  grep -qF '<!-- agent-kit -->' "$file" || fail "$file must name the mark '<!-- agent-kit -->' of the comments of the kit"
+done
+
 test/git-rules.sh
 test/attacker-rules.sh
 test/attacker-mode.sh
