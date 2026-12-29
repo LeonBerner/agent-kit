@@ -13,19 +13,41 @@ claude plugin marketplace add <path of the clone>
 claude plugin install kit@agent-kit
 ```
 
-On another machine, add the GitHub repo:
+To load your edits from a clone, start a new session or run `/reload-plugins`.
+
+On another machine, install from GitHub with [scripts/install.sh](scripts/install.sh):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/LeonBerner/agent-kit/main/scripts/install.sh | sh
+```
+
+The script runs these two commands, which you can also run yourself:
 
 ```sh
 claude plugin marketplace add LeonBerner/agent-kit
 claude plugin install kit@agent-kit
 ```
 
-To load your edits from a clone, start a new session or run `/reload-plugins`. To update an install
-from GitHub:
+## Update
+
+To update an install from GitHub, run [scripts/update.sh](scripts/update.sh), then start a new session:
 
 ```sh
-claude plugin marketplace update agent-kit
-claude plugin update kit@agent-kit
+curl -fsSL https://raw.githubusercontent.com/LeonBerner/agent-kit/main/scripts/update.sh | sh
+```
+
+**Known problem:** `claude plugin marketplace update agent-kit` fails with "GitHub didn't say whether this is still
+the same repository". This repo uses the SHA-256 object format of git, and Claude Code cannot refresh a marketplace
+from such a repo. After the error, `claude plugin update` can say that an old version is the latest. See
+[anthropics/claude-code#117873](https://github.com/anthropics/claude-code/issues/117873).
+
+The script tries the normal update first. If it gets this error, it removes the marketplace and the plugin, and
+installs them again for your user. To do the same yourself:
+
+```sh
+claude plugin marketplace remove agent-kit
+claude plugin marketplace add LeonBerner/agent-kit
+claude plugin install kit@agent-kit
 ```
 
 ## Uninstall
