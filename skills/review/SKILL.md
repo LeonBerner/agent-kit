@@ -1,7 +1,7 @@
 ---
 name: review
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attacker-mode.sh")
-description: Objective review of a change against its plan or spec, backwards compatibility, blast radius, security, performance and the implement principles. Use when the user asks for a review, or once before you open a pull request for a change that matters. Do not use it after each edit, or for a small change with an obvious result.
+description: Objective review of a change against its plan or spec, backwards compatibility, blast radius, security, performance and the implement principles. Use when the user asks for a review, asks if a change is safe to merge or what it can break, or once before you open a pull request for a change that matters. Do not use it after each edit, or for a small change with an obvious result.
 ---
 
 # Review

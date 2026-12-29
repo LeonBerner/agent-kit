@@ -89,6 +89,7 @@ claude plugin uninstall kit@agent-kit
 | --- | --- |
 | `test/smoke.sh` | Runs all the checks. Run it before each commit. On Linux, it needs [bubblewrap](https://github.com/containers/bubblewrap), the command `bwrap` |
 | `test/attack-box.sh` | Tests the virtual machine for attacks, in about 10 minutes. Run it after a change of its script |
+| `test/triggers.sh` | Asks a real model the requests in `evals/`, and shows if the right skills start, for about 4 USD. Run it when you change the `description` of a skill |
 | `claude --plugin-dir .` | Starts a session with the kit from this clone, without an install |
 
 [AGENTS.md](AGENTS.md) has the rules for a change to this repo.
