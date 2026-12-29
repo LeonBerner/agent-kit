@@ -45,9 +45,74 @@ cd "$work"
 expect 2 branch "cd $work/repo && git commit -m x"
 expect 2 branch "git -C $work/repo commit -m x"
 expect 0 branch "git -C $work/missing commit -m x"
+expect 2 branch "cd \\\"$work/repo\\\" && git commit -m x"
+expect 2 branch "git -C \\\"$work/repo\\\" commit -m x"
+expect 2 branch "cd $work && cd repo && git commit -m x"
+expect 0 branch "(cd $work/repo && git status); git commit -m x"
+expect 0 branch "cd \\\"\$REPO\\\" && git commit -m x"
+expect 2 branch "cd \\\"\$OTHER\\\" && git status; cd $work/repo && git commit -m x"
+expect 0 branch "R=$work/repo; git -C \\\"\$R\\\" switch -c x; cd $work/repo && git commit -m x"
+
+# A space in the folder, in each way to write it.
+git init -q -b main "$work/my repo"
+git -C "$work/my repo" commit -q --allow-empty -m "Add a thing"
+for folder in "\\\"$work/my repo\\\"" "'$work/my repo'" "$work/my\\\\ repo" "$work/\\\"my repo\\\"" "'my repo'"; do
+  expect 2 branch "cd $folder && git commit -m x"
+  expect 2 branch "git -C $folder commit -m x"
+  expect 2 title "cd $folder && git commit -m x"
+  expect 2 title "git -C $folder commit -m x"
+done
+git -C "$work/my repo" commit -q --allow-empty -m "docs: add https://claude.ai/""artifact/Abc123"
+expect 2 link "cd \\\"$work/my repo\\\" && git commit -m x"
+expect 2 link "git -C '$work/my repo' commit -m x"
 cd repo
+expect 0 branch "cd $work && rm -rf repo && mkdir repo && cd repo && git init && git commit -m x"
+# The shell is on the default branch, and the commit is in a worktree that only the shell can find.
+expect 0 branch "T=$work; git add -A; cd \$T/wt-plan && git commit -m \\\"x\\\""
+expect 0 branch "T=$work; git add -A; git -C \\\"\$T/wt\\\" commit -m x"
+expect 0 branch "git add -A; cd \\\"\$(git rev-parse --show-toplevel)/../wt\\\" && git commit -m x"
+expect 0 branch "git add -A; git -C \`cat folder\` commit -m x"
+expect 2 branch "git -C '../my repo' status && git commit -m x"
+expect 2 branch "git commit -m \\\"\$(cat <<'E'\nfix: say \\\"it's\\\"\nE\n)\\\""
+expect 0 branch "printf 'first; git commit -m x; then push'"
 
 git switch -q -c work
+git switch -q -c other
+echo a >file
+git add file
+git commit -q -m "feat: add a file"
+# From another branch, a switch to the default branch and then a commit.
+for switch in "git checkout main" "git switch main" "git checkout -q main 2>/dev/null" \
+  "cd $work/repo; git checkout main" "git switch main || git checkout -b main" "git switch work && git switch main"; do
+  expect 2 branch "$switch && git commit -m x"
+  expect 2 branch "$switch\ngit pull\ngit commit -m x"
+done
+expect 0 branch "git checkout main -- file && git commit -m x"
+expect 0 branch "git checkout main file && git commit -m x"
+expect 0 branch "git checkout -p main && git commit -m x"
+expect 0 branch "git switch main && git pull && git switch -c x && git commit -m x"
+expect 0 branch "git switch main && git pull && git checkout -b x && git commit -m x"
+expect 0 branch "git switch main && git pull && git switch work && git commit -m x"
+expect 0 branch "git switch main && git pull && git checkout work && git commit -m x"
+expect 0 branch "gh pr create --title 'fix: a' --body 'Run:\ngit checkout main\ngit commit -m x'"
+expect 0 branch "git switch main && git pull && git switch - && git commit -m x"
+expect 0 branch "git switch main && git pull && git switch -c \\\"\$NAME\\\" && git commit -m x"
+expect 0 branch "git switch main && git co -b x && git commit -m x"
+expect 0 branch "git switch main && gh pr checkout 5 && git commit -m x"
+expect 0 branch "git checkout --detach main && git commit -m x"
+expect 0 branch "if false; then git switch main; fi; git commit -m x"
+expect 0 branch "git commit -m x && git switch main"
+expect 0 branch "git -C '../my repo' switch main && git commit -m x"
+git switch -q main
+expect 2 branch "git commit -m x && git switch -c x"
+expect 2 branch "git switch -c x && git switch main && git commit -m x"
+expect 0 branch "git switch work && git commit -m x"
+expect 0 branch "git fetch && git checkout new && git commit -m x"
+git merge -q other
+expect 2 branch "git checkout file && git commit -m x"
+git reset -q --hard HEAD~1
+
+git switch -q work
 expect 0 branch "git commit -m x"
 titled 0 "feat(auth)!: reject a token"
 titled 0 "docs: explain"

@@ -1,8 +1,9 @@
 #!/bin/sh
-# Claude Code runs this around each Bash command, as the current user. It needs only sh and git.
+# Claude Code runs this around each Bash command, as the current user. It needs only git and the standard Unix tools.
 #   git-rules.sh branch   before the command: block a commit on the default branch
 #   git-rules.sh title    after the command: report a title that is not a Conventional Commit
 #   git-rules.sh link     after the command: report a commit that holds a link to a Claude artifact
+# It is a help against a mistake, and not a border. If it cannot tell the folder or the branch, the command runs.
 set -u
 
 input="$(cat)"
@@ -11,12 +12,25 @@ case "$input" in
   *) exit 0 ;;
 esac
 
-# Take the command from the JSON, and drop each heredoc, because its text is not a command.
-command="$(printf '%s\n' "$input" |
-  sed -nE 's/.*"command": *"(([^"\\]|\\.)*)".*/\1/p' | sed -e 's/\\n/;/g' -e 's/<<.*//')"
+check="check_$1"
+tab="$(printf '\t')"
+escape="$(printf '\001')"
+end="$(printf '\002')"
 
-runs() {
-  printf '%s\n' "$command" | grep -Eq "(^|[;&|(]) *([A-Za-z_]+=[^ ]* +)*$1( |\$|[;&|)])"
+# Prints a line for each simple command, with tabs between its words. A text in quotes that is not a plain word becomes
+# "$". A heredoc is dropped with all that follows, because its text is not a command.
+simple_commands() {
+  printf '%s\n' "$input" | LC_ALL=C sed -nE 's/.*"command": *"(([^"\\]|\\.)*)".*/\1/p' |
+    LC_ALL=C sed -E -e "s/\\\\\\\\/$escape/g" -e 's/\\"/"/g' -e 's/\\n/;/g' -e "s/\\\\t/$tab/g" \
+      -e 's/<<.*//' -e 's/[0-9]*>&[0-9-]//g' -e 's/&>/>/g' |
+    # Each token gets a line of its own, so that sed can change the tokens in quotes in another way.
+    LC_ALL=C grep -aoE "\"([^\"$escape]|$escape.)*\"|'[^']*'|$escape.|[;&|]+|[()]|[^\"'$escape;&|()]+|." |
+    LC_ALL=C sed -E -e "/^[\"'].*[;&|\$\`]/s/.*/\$/" \
+      -e "/^[^\"'$escape]/s/[0-9]*>+[ $tab]*[^ $tab]*//g" -e "/^[^\"'$escape]/s/ /$tab/g" \
+      -e "s/^[;&|]+\$/$end/" -e "s/^[()]\$/$end&$end/" -e "s/^$escape;/$tab/" \
+      -e 's/^"(.*)"$/\1/' -e "s/^'(.*)'\$/\\1/" -e "s/$escape(.)/\\1/g" |
+    tr -d '\n' | tr '\002' '\n'
+  echo
 }
 
 block() {
@@ -24,29 +38,52 @@ block() {
   exit 2
 }
 
-git_command='git( +-[cC] +[^ ]+)* +'
-folder="$(printf '%s\n' "$command" | sed -nE 's/.*git +-C +([^ ;&|]+).*/\1/p')"
-[ -n "$folder" ] || folder="$(printf '%s\n' "$command" | sed -nE 's/^ *cd +([^ ;&|]+) *[;&].*/\1/p')"
-case "$folder" in
-  "~"*) folder="$HOME${folder#\~}" ;;
-esac
-if [ -n "$folder" ]; then
-  # After the command, Claude Code can already be in the folder.
-  cd "$folder" 2>/dev/null || [ "$1" != branch ] || exit 0
-fi
+# Sets "where", which is "$" if nobody can tell the folder.
+go() {
+  case "$1" in
+    *[\$\`]* | -) where='$' ;;
+    /*) where="$1" ;;
+    "~"*) where="$HOME${1#\~}" ;;
+    *) [ "$where" = '$' ] || where="$where/$1" ;;
+  esac
+}
+
+start="$PWD"
+enter() {
+  cd "$start" && [ "$where" != '$' ] && cd "$where" 2>/dev/null
+}
+
+# Reads the words after "git switch" or "git checkout".
+note_switch() {
+  target=
+  while [ $# != 0 ]; do
+    case "$1" in
+      -c | -C | -b | -B | --create | --orphan) target="${2:-}" && break ;;
+      -d | --detach | -) target='$' && break ;;
+      -p | --patch) return 0 ;;
+      --) [ $# = 1 ] || return 0 ;;
+      -*) ;;
+      # With a second word, or with the name of a file, it restores files.
+      *) [ -z "$target" ] && ! (enter && [ -e "$1" ]) && target="$1" || return 0 ;;
+    esac
+    shift
+  done
+  [ -z "$target" ] || switched_in="$where"
+  branch="${target:-$branch}"
+}
 
 check_branch() {
-  [ -z "${KIT_ALLOW_DEFAULT_BRANCH:-}" ] || return 0
-  runs "${git_command}commit" || return 0
-  ! runs "${git_command}(switch +(-c|-C|--create)|checkout +(-b|-B))" || return 0
+  [ -z "${KIT_ALLOW_DEFAULT_BRANCH:-}" ] && [ "$1" = commit ] && enter || return 0
   git rev-parse -q --verify HEAD >/dev/null 2>&1 || return 0
-  branch="$(git branch --show-current)"
+  # After a switch in another folder, nobody can tell if both folders are in the same worktree.
+  [ -z "$branch" ] || [ "$switched_in" = "$where" ] || return 0
+  current="${branch:-$(git branch --show-current)}"
   default="$(git symbolic-ref -q --short refs/remotes/origin/HEAD)"
-  case "${default#origin/}:$branch" in
+  case "${default#origin/}:$current" in
     :main | :master) ;;
-    *) [ -n "$branch" ] && [ "${default#origin/}" = "$branch" ] || return 0 ;;
+    *) [ -n "$current" ] && [ "${default#origin/}" = "$current" ] || return 0 ;;
   esac
-  block "'$branch' is the default branch. Run 'git switch -c <name>' first, then commit."
+  block "'$current' is the default branch. Run 'git switch -c <name>' first, then commit."
 }
 
 made_commit() {
@@ -60,7 +97,9 @@ made_commit() {
 
 check_link() {
   [ -z "${KIT_ALLOW_ARTIFACT_LINKS:-}" ] || return 0
-  runs "${git_command}commit" && made_commit || return 0
+  [ "$1" = commit ] || return 0
+  enter
+  made_commit || return 0
   # Look at the message and the added lines only, so that a commit can remove a link.
   git show --format='+%B' --no-color --no-ext-diff HEAD | sed -n -e '/^diff /,$!p' -e '/^+/p' |
     grep -Eq 'claude\.ai/(code/|public/)?artifacts?/[A-Za-z0-9]' || return 0
@@ -71,12 +110,11 @@ If the commit is already pushed, tell the user before you change anything."
 
 check_title() {
   [ -z "${KIT_ANY_TITLE:-}" ] || return 0
-  if runs "${git_command}commit"; then
-    made_commit || return 0
-    require_title "$(git log -1 --format=%s)" "git commit --amend"
-  fi
-  if runs "gh +pr +(create|edit)"; then
+  enter
+  if [ "$1" = pr ]; then
     require_title "$(gh pr view --json title --jq .title 2>/dev/null)" "gh pr edit --title"
+  elif made_commit; then
+    require_title "$(git log -1 --format=%s)" "git commit --amend"
   fi
 }
 
@@ -89,4 +127,33 @@ require_title() {
 The types are $(printf '%s' "$types" | sed 's/|/, /g')."
 }
 
-"check_$1"
+commands="$(simple_commands)"
+folder=.
+outer='$'
+branch=
+set -f
+while IFS= read -r line <&3; do
+  IFS="$tab"
+  # shellcheck disable=SC2086 # The tabs separate the words.
+  set -- $line
+  while case "${1:-}" in *=*) ;; *) false ;; esac do shift; done
+  where="$folder"
+  case "${1:-} ${2:-} ${3:-}" in
+    "(  ") outer="$folder" ;;
+    ")  ") folder="$outer" ;;
+    cd\ *) go "${2:-"~"}" && folder="$where" ;;
+    "gh pr create" | "gh pr edit") "$check" pr ;;
+    "gh pr checkout") note_switch - ;;
+    git\ *)
+      shift
+      while case "${1:-}" in -C) go "${2:-}" ;; -c) ;; *) false ;; esac do shift ${2+2}; done
+      case "${1:-}" in
+        commit) "$check" commit ;;
+        switch | checkout | co) shift && note_switch "$@" ;;
+        init) note_switch - ;;
+      esac
+      ;;
+  esac
+done 3<<EOF
+$commands
+EOF
