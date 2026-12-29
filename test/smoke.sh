@@ -20,6 +20,7 @@ while read -r file; do
 done < <(grep -rhoE 'shared/[a-z0-9-]+\.md' skills agents | sort -u)
 
 test/git-rules.sh
+test/attacker-rules.sh
 test/design-check.sh
 test/update.sh
 
