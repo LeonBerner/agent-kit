@@ -117,6 +117,13 @@ export HOME="$root/home" DOCKER_CONFIG="$root/docker"
 export GIT_CONFIG_NOSYSTEM=1
 unset DOCKER_CONTEXT XDG_CONFIG_HOME GIT_CONFIG_GLOBAL GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE COMPOSE_PROJECT_NAME
 
+# The caches of the user are big, so each cache is an empty folder. Maven has its own below the home folder.
+mkdir -p "$root/caches/gradle/caches" "$root/home/.m2/repository"
+for name in go-build go-modules npm pnpm kotlin-native; do mkdir "$root/caches/$name"; done
+export GOCACHE="$root/caches/go-build" GOMODCACHE="$root/caches/go-modules" GOENV=off
+export npm_config_cache="$root/caches/npm" pnpm_config_store_dir="$root/caches/pnpm"
+export GRADLE_USER_HOME="$root/caches/gradle" KONAN_DATA_DIR="$root/caches/kotlin-native"
+
 # All the standard tools without Docker, because on Linux they are in the same folder.
 # The git of macOS in /usr/bin only finds the real one, and writes a cache outside of the sandbox each time.
 git="$(command -v git)"
@@ -892,6 +899,67 @@ a_warning_of_docker_is_not_a_thing() {
   expect_last finished
 }
 
+# Usage: write_mb <file> <MB>
+write_mb() {
+  mkdir -p "${1%/*}"
+  dd if=/dev/zero of="$1" bs=1048576 count="$2" 2>/dev/null
+}
+
+# Usage: expect_cache <name> <least KB before> <least growth in KB> <command>. A folder also has a size of a few KB.
+expect_cache() {
+  command="$4" awk -F '\t' -v name="$1" -v before="$2" -v growth="$3" '
+    $1 == "cache" && $2 == name && $3 >= before && $3 < before + 100 &&
+      $4 - $3 >= growth && $4 - $3 < growth + 100 && $5 == ENVIRON["command"] { found = 1 }
+    END { exit !found }' "$work/out" || wrong "no line for the cache $1 that grew by $3 KB: $out"
+}
+
+remove_reports_the_growth_of_the_caches() {
+  export HOME="$work/home" GRADLE_USER_HOME="$work/it's gradle" KONAN_DATA_DIR="$work/konan"
+  local gradle="$GRADLE_USER_HOME/caches/one" maven="$HOME/.m2/repository/one" konan="$KONAN_DATA_DIR/one"
+  mkdir "$HOME"
+  write_mb "$gradle" 1
+  write_mb "$maven" 1
+  begin caches || return 0
+  grep -qE "^cache${tab}gradle${tab}[0-9]+$" "$state" || wrong "the state file has no size of the cache gradle"
+  ! grep -q "^cache${tab}kotlin-native" "$state" || wrong "the state file has a cache that does not exist"
+  write_mb "$gradle-more" 2
+  write_mb "$konan" 3
+  effort resume "$id"
+  effort remove "$id"
+  expect_code 0 remove
+  expect_cache gradle 1024 2048 "rm -rf '$work/it'\\''s gradle/caches'"
+  expect_cache maven 1024 0 "rm -rf '$HOME/.m2/repository'"
+  expect_cache kotlin-native 0 3072 "rm -rf '$KONAN_DATA_DIR'"
+  expect_named "not released"
+  expect_last finished
+  [[ -s "$gradle" && -s "$gradle-more" && -s "$maven" && -s "$konan" ]] || wrong "a file in a cache is gone"
+}
+
+the_build_cache_of_docker_is_reported() {
+  mkdir "$work/fake"
+  cat >"$work/fake/docker" <<'END'
+#!/bin/sh
+case "$*" in
+  version*) echo 29.0.0 ;;
+  "system df"*) cat "$SIZES" ;;
+esac
+END
+  chmod +x "$work/fake/docker"
+  export SIZES="$work/sizes" DOCKER_HOST=unix:///pretend
+  local command="DOCKER_HOST='unix:///pretend' docker builder prune --all --force"
+  printf 'Images\t9GB\nBuild Cache\t1.024GB\n' >"$SIZES"
+  PATH="$work/fake:$PATH" begin build-cache || return 0
+  printf 'Images\t9GB\nBuild Cache\t1.536GB\n' >"$SIZES"
+  PATH="$work/fake:$PATH" effort remove "$id"
+  expect_line "cache${tab}docker-build${tab}1000000${tab}1500000$tab$command" "the growth"
+
+  : >"$SIZES"
+  PATH="$work/fake:$PATH" begin no-answer || return 0
+  printf 'Build Cache\t512kB\n' >"$SIZES"
+  PATH="$work/fake:$PATH" effort remove "$id"
+  expect_line "cache${tab}docker-build${tab}-${tab}500$tab$command" "a size that begin did not know"
+}
+
 docker_exists() {
   "$docker" "$1" inspect "$2" >/dev/null 2>&1
 }
@@ -1046,6 +1114,8 @@ tests=(
   a_program_in_the_project_does_not_keep_the_effort
   remove_does_not_stop_its_own_session
   a_warning_of_docker_is_not_a_thing
+  remove_reports_the_growth_of_the_caches
+  the_build_cache_of_docker_is_reported
 )
 
 # These run at the same time. Each one has a process group of its own, so that the end can stop all of it.

@@ -19,6 +19,10 @@
 # remove prints "removed <kind> <name>" and "kept <kind> <name> <reason>", and then "status finished" or "status kept".
 # A program in the project folder can be the user's, so remove names it as kept, but it does not change the status.
 #
+# begin notes the size of each shared cache that caches.sh knows. Before the status, remove prints
+# "cache <name> <KB before> <KB after> <command>", and the notes for these commands go to stderr. It never runs a
+# command. KB before is "-" if begin could not measure the cache.
+#
 # Exit codes: 0 it worked, also if something stayed. 1 an error. 2 wrong arguments. 3 no effort has this ID. 4 the
 # effort is finished. 5 the path exists already, or it has a worktree that is not of this effort.
 set -eu
@@ -27,6 +31,8 @@ set -eu
 export LC_ALL=C
 umask 077
 unset CDPATH
+
+scripts="$(cd "$(dirname "$0")" && pwd)"
 
 states="${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit"
 tab="$(printf '\t')"
@@ -674,6 +680,25 @@ $folder/"*)
   fi
 }
 
+# --- The shared caches ---
+
+note_caches() {
+  sizes="$(sh "$scripts/caches.sh" | awk -F '\t' '{ print "cache\t" $1 "\t" $3 }')"
+  [ -z "$sizes" ] || printf '%s\n' "$sizes" >>"$state"
+}
+
+report_caches() {
+  sh "$scripts/caches.sh" | while IFS="$tab" read -r name path after clean note; do
+    before="$(values "cache$tab$name" "$state")"
+    # A folder without a size did not exist, if begin measured the others. Docker perhaps only did not run.
+    if [ -z "$before" ] && [ "$path" != - ] && grep -q "^cache$tab" "$state"; then
+      before=0
+    fi
+    printf 'cache\t%s\t%s\t%s\t%s\n' "$name" "${before:--}" "$after" "$clean"
+    say "the command for the cache $name $note"
+  done
+}
+
 # --- The commands ---
 
 begin() {
@@ -703,7 +728,9 @@ begin() {
   # The file comes first, so that an interrupted start leaves no folder that nobody knows.
   printf 'id\t%s\nstatus\trunning\nproject\t%s\nfolder\t%s\n' "$id" "$project" "$folder" >"$state"
   mkdir "$folder"
+  # The ID comes first, because the caches can take some seconds.
   print_effort
+  note_caches
 }
 
 resume() {
@@ -790,6 +817,7 @@ remove() {
   remove_docker_things
   remove_worktrees
   remove_folder
+  report_caches
 
   if [ -n "$stays" ]; then
     result=kept
