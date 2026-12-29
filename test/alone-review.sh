@@ -168,6 +168,7 @@ grep -q "^#404 is not an issue of this repo" "$folder/given/issue.md" || fail "a
 grep -q "not here: 8 9" "$folder/given/issue.md" || fail "issues are left out without a word"
 grep -q "issues of other repos" "$folder/given/issue.md" || fail "issues of other repos are left out without a word"
 grep -q "Check each area" "$folder/system" || fail "the session does not get the rules of the review skill"
+grep -q 'The "read closely" areas are' "$folder/system" || fail "the session does not get the risk levels"
 [[ ! -s "$folder/session" ]] || fail "the folder of the session is not empty"
 for argument in --restricted --safe-mode Read,Grep,Glob; do
   grep -qx -- "$argument" "$folder/arguments" || fail "the session runs without $argument"

@@ -2,6 +2,19 @@
 
 These are steps 5 and 6 of "For each task". A step with a number is a step there.
 
+## The risk level
+
+Each task, and each other pull request of the effort, such as the one of `chore/<effort>-fix`, gets a level: `low`,
+`medium` or `high`. Before you give one, read "Risk level" in the `SKILL.md` of the `review` skill, unless you still see
+it. It is in the folder `review` beside the folder of this file, and defines the levels and the "read closely" areas.
+
+- With a `reviewer`, take the level from its last report. If a fix after that report raises the risk, raise the level.
+  Never lower it.
+- Without a `reviewer`, give the level yourself, from the diff.
+
+Write one line in the pull request, in the record and in your report: "**Risk level:** <level>, because <reason>". The
+level does not change which change needs a reviewer, or who merges.
+
 ## Step 5
 
 For a review, follow the `review` skill with a new `reviewer`. Give it the same folder and plan, or issue, epic,
