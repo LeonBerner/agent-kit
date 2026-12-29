@@ -37,6 +37,14 @@ box() {
   out="$(cat "$work/out")"
 }
 
+# A process group of its own lets the test send a signal to all of `start`, as Ctrl-C does.
+start_in_background() {
+  set -m
+  sh "$script" start "$name" "$sample" "$1" >"$work/out" 2>"$work/err" </dev/null &
+  start_job=$!
+  set +m
+}
+
 expect_code() {
   [[ "$code" == "$1" ]] || fail "$2: exit code $code, not $1"
 }
@@ -108,6 +116,9 @@ cleanup() {
   set +e
   if [[ -n "$start_job" ]]; then
     kill -INT -- "-$start_job" 2>/dev/null
+    SECONDS=0
+    while kill -0 "$start_job" 2>/dev/null && [[ "$SECONDS" -lt 120 ]]; do sleep 1; done
+    kill -KILL -- "-$start_job" 2>/dev/null
     wait "$start_job" 2>/dev/null
   fi
   if [[ -n "$armed" ]]; then
@@ -243,10 +254,13 @@ published_port=$published_port
 EOF
 
 # It builds the image only if it does not exist, as `docker compose up` does.
+# The `sleep` keeps the output of the setup open, as a server that a project starts in the background does.
 cat >"$sample/.kit/attack-setup.sh" <<'EOF'
 #!/bin/sh
 set -eu
 . ./.kit/values
+
+sleep 3600 &
 
 count() { wc -l | tr -d ' '; }
 from_machine() {
@@ -392,7 +406,17 @@ pass "a tree with files that can hold credentials is refused, and each file is n
 
 # --- The first use ---
 
-box start "$name" "$sample" "$tree_one"
+start_in_background "$tree_one"
+SECONDS=0
+while kill -0 "$start_job" 2>/dev/null; do
+  [[ "$SECONDS" -lt 1200 ]] ||
+    fail "start still runs after 20 minutes. Check that it does not wait for the background process of the setup"
+  sleep 1
+done
+code=0
+wait "$start_job" || code=$?
+start_job=""
+out="$(cat "$work/out")"
 expect_code 0 "start"
 folder="$(sed -n '1s/^folder //p' <<<"$out")"
 [[ -d "$folder" && "$(basename "$folder")" == kit-attack.* ]] || fail "the first line of start names no folder: $out"
@@ -400,6 +424,7 @@ expect_line "network kit-sample" "start"
 expect_line "target http://web:8000" "start"
 start_out="$out"
 expect_same_user_docker "after start"
+pass "start ends while a background process of the setup still runs"
 pass "start prints the folder and the lines of the setup, and leaves the Docker of the user alone"
 
 size="$(colima list | awk -v profile="$profile" '$1 == profile { print $4, $5, $6 }')"
@@ -604,11 +629,7 @@ setup_waits() {
   kill -0 "$start_job" 2>/dev/null || fail "start ended before the test could interrupt it"
   [[ -n "$(machine_docker ps -q --filter name=waiting 2>/dev/null)" ]]
 }
-# A process group of its own lets the test send the signal as Ctrl-C does.
-set -m
-sh "$script" start "$name" "$sample" "$tree_waiting" >"$work/out" 2>"$work/err" </dev/null &
-start_job=$!
-set +m
+start_in_background "$tree_waiting"
 wait_for "the setup that waits" setup_waits
 kill -INT -- "-$start_job"
 code=0

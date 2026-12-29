@@ -419,7 +419,8 @@ run_setup() {
     # colima ssh turns each exit code into 1, so the reason must come from here.
     case "$code" in
       0) ;;
-      124 | 137) echo "attack-box: .kit/attack-setup.sh took too long" >&2 ;;
+      124) echo "attack-box: .kit/attack-setup.sh took too long" >&2 ;;
+      137) echo "attack-box: .kit/attack-setup.sh was killed: it took too long or ran out of memory" >&2 ;;
       *) echo "attack-box: .kit/attack-setup.sh failed with exit code $code" >&2 ;;
     esac
     exit "$code"
