@@ -154,6 +154,8 @@ The mode `attack` needs:
 - 5 GB of available memory, and a download of several GB at the first start
 - a script `.kit/attack-setup.sh` in the project, which starts it in containers. `/kit:lead` proposes one
 - a project that installs without a login and runs without an outside service
+- code without a file whose name shows that it can hold credentials, such as `.env.test` or `server.key`, also if it holds
+  only test data. Files that git ignores do not count, and names such as `.env.example` are fine
 
 If one of these is missing, the attacker only lists openings.
 
