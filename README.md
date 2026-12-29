@@ -207,6 +207,10 @@ that `acceptEdits` runs these commands there, so another version can differ. The
 | `kit:implementer` | Build one task from an approved plan, or one issue, with a fresh context |
 | `kit:reviewer` | The agent that `/kit:review` and `/kit:lead` start, with read-only tools and a fresh context |
 | `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. It fixes nothing |
+| `skills/alone/scripts/alone.sh` | [Work alone](#let-the-kit-work-alone): build the next issue with the label `kit-ready`, and show, stop or allow runs. `skills/alone/alone.md` tells such a run how to work without a person, and `status.sh` beside the script prints the status |
+| `skills/alone/scripts/config.sh` | Check the config for the work alone, and print each setting and where it comes from. `skills/alone/example.conf` explains the keys |
+| `skills/alone/scripts/next.sh` | `alone.sh` runs it to choose the next issue, and to claim it on GitHub |
+| `skills/alone/scripts/review.sh` | Review one pull request on GitHub in a separate session that only reads, and write the verdict and the risk level in a comment. `skills/alone/risky-paths` lists the files that raise the level to `high`, and `skills/alone/review.md` has the instructions for the session |
 | `hooks/rules.md` | Four working rules that load in every session |
 | `hooks/git-rules.sh` | Block a commit on the default branch and a push that changes it, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit, [unless you use another format](#use-another-style), or a commit with a link to a Claude artifact. It also makes Claude remove a link to a session of Claude Code or Codex from a commit, the body of a pull request, an issue or a comment |
 | `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question. If the hook fails, [the call is blocked](#if-each-command-is-blocked) |
@@ -309,6 +313,18 @@ If one of these is missing, the attacker only lists openings.
 More pull requests can wait for a person, also if you allowed `/kit:lead` to merge. In the mode `look`, a pull request
 waits if the code does not settle an opening. In the mode `attack`, it also waits if no attack could run, or if a suspicion
 of the reviewer is not proven.
+
+## Let the kit work alone
+
+A machine can build issues with nobody there. You set the label `kit-ready` on an issue or an epic. The machine builds
+it with `/kit:lead`, opens pull requests, and gives each one a review with a risk level. If it needs a decision, it asks
+in a comment on the issue. It is told not to merge, and you merge the pull requests yourself.
+
+Nothing starts by itself after the install. It needs `gh`, an account on the machine that has none of your logins, a
+config and a timer. Each run costs tokens, and it runs the code of your project with all rights of that account.
+
+[skills/alone/README.md](skills/alone/README.md) has all the steps for macOS and Linux, what a script enforces, and what
+is not tested.
 
 ## Known limits
 
