@@ -15,6 +15,8 @@
   mode, give it the temporary folder of your session instead, if you have one.
 - **You:** follow the rules for temporary files, Docker and programs in `agents/implementer.md` yourself.
 
+## Clean up
+
 At "The end", and when the user stops the effort:
 
 1. Stop the agents that still run.

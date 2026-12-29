@@ -34,3 +34,8 @@ This includes the pull request, the issue and its comments, the plan file and th
 in your report.
 
 If a later review of the task adds a line under "To prove", start a new attacker for that line.
+
+## In the report
+
+- **Security:** for each task that needs an attacker, the mode, each proven hole with its fix, each opening that you
+  dropped with the reason, and each point for which a pull request waits. If the value of the mode is unknown, say so.
