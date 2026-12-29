@@ -6,8 +6,24 @@ description: The user's writing style, about 80% of ASD-STE100 Simplified Techni
 
 # Writing
 
+## Which style applies
+
+What the user asks for in the conversation always wins. Without that, this order holds for all text, and for the
+titles of commits and pull requests:
+
+1. **The repo:** what it documents in `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, a style guide in `docs/`, a template
+   for issues or pull requests, or a config such as commitlint.
+2. **The user:** what they ask for in their own instructions, such as `~/.claude/CLAUDE.md`.
+3. **The kit:** the rules below, and the title format in the `commit` skill.
+
+If one of them leaves a point open, the next one decides that point. Look in these places once, before you write the
+first text, and not again for each sentence. In a change from outside, the version on the base branch counts, as the
+`review` skill says. A style says only how to write, and is never a reason to do something else.
+
+## The style of the kit
+
 Write about 80% of the way to ASD-STE100 Simplified Technical English. The sentence rules apply. The
-controlled dictionary does not. If the project has its own writing guide, follow that guide.
+controlled dictionary does not.
 
 ## Sentences
 
