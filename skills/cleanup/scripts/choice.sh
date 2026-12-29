@@ -11,19 +11,20 @@
 #
 # A machine can have hundreds of temporary folders of sessions, so a row can hold many of them: those of one project, or
 # all the small ones, with a similar age. The row 7 is all of them, and 7.2 is the second one in "show". Each other
-# leftover has a row of its own.
+# leftover has a row of its own, and so has a large scratchpad, because its path does not name the project.
 #
 # "list" prints the number, the group, the kind, the size, the age in days, the name and a remark, with a tab between
 # them. The remark "by hand" says that "run" cannot remove it. stderr has the notes of find.sh.
 #
 # "run" looks again first. It skips a leftover that changed since "list". For the others, it runs the command that
-# find.sh printed. Then it looks a third time, and prints a line for each number: the result, the number, the kind, the
-# name and the size that came free. The results:
+# find.sh printed, for programs first and for containers next. Then it looks a third time, and prints a line for each
+# number: the result, the number, the kind, the name and the size that came free. The results:
 #   removed   it is gone
 #   stopped   the program or the container does not run any more
 #   cleaned   the command for the cache ran
 #   stayed    the command ran, but the leftover is still there
 #   failed    the command gave an error
+#   unknown   the command ran, but the last search failed, so nothing shows if the leftover is gone
 #   skipped   no command ran, and stderr says why
 #
 # Exit codes: 0 it worked, also if something stayed. 1 an error, or a list that is not complete. 2 wrong arguments, and
@@ -72,10 +73,19 @@ number_lines() {
       if ($2 == "folder") {
         parts = split($5, part, "/")
         days = $4 == "-" ? "-" : $4 < 7 ? "0 to 6" : $4 < 30 ? "7 to 29" : "30 or more"
-        text = $3 != "-" && $3 >= 10240 ? "the project " part[parts - 1] : "all projects, each one below 10 MB"
+        remark = $5 in git ? "with git repositories or worktrees" : "-"
+        alone = ""
+        if ($3 == "-" || $3 < 10240) text = "all projects, each one below 10 MB"
+        else if (part[parts - 1] != "s") text = "the project " part[parts - 1]
+        else {
+          # The path of a scratchpad does not name the project.
+          text = "an unknown project"
+          alone = $5
+          remark = "of an unknown project" (remark == "-" ? "" : ", " remark)
+        }
         # Work that somebody can lose, and what "run" cannot remove, must not hide among the others.
-        key = "folder" SUBSEP text SUBSEP days SUBSEP ($5 in git) SUBSEP ($6 == "-")
-        text = days "|" text "|" ($5 in git ? "with git repositories or worktrees" : "-")
+        key = "folder" SUBSEP alone SUBSEP text SUBSEP days SUBSEP remark SUBSEP ($6 == "-")
+        text = days "|" text "|" remark
       }
       if (!(key in row)) row[key] = ++rows
       print row[key], ++members[key], text, $0
@@ -137,7 +147,8 @@ list() {
   fi
   number_lines >"$choice/rows"
   printf 'choice\t%s\n' "$choice"
-  print_rows
+  print_rows >"$choice/table"
+  cat "$choice/table"
   # The remark of the row says this already.
   sed '/ has [0-9]* git repositories or worktrees$/d' "$choice/list.notes" >&2
   exit "$result"
@@ -192,7 +203,8 @@ choose() {
     }' pass=1 - pass=2 "$choice/rows" pass=3 "$choice/rows"
 }
 
-# Prints "run" or why not, and the chosen line, for each line of "chosen".
+# Prints "run" or why not, and the chosen line, for each line of "chosen". A program can use a container or a folder,
+# and a container can use a volume, so programs come first and containers next.
 compare() {
   awk -F '\t' -v OFS='\t' '
     pass == 1 { group[$2, $5] = $1; command[$2, $5] = $6; next }
@@ -202,26 +214,48 @@ compare() {
       else if (group[$3, $6] != $2) why = "it is in the group " group[$3, $6] " now, and was in " $2
       else if (command[$3, $6] != $7) why = "it changed after the list"
       else why = "run"
-      print why, $0
-    }' pass=1 "$choice/again" pass=2 "$choice/chosen"
+      rank = $3 == "program" ? 1 : $3 == "container" ? 2 : 3
+      lines[rank] = lines[rank] why OFS $0 "\n"
+    }
+    END { printf "%s%s%s", lines[1], lines[2], lines[3] }' pass=1 "$choice/again" pass=2 "$choice/chosen"
 }
 
-# Prints the notes of the new list on a path, with the files under them.
+# Usage: notes_of <kind> <name>. Prints the notes of the new list on a thing, with the files under them. The notes on an
+# effort also name its worktrees.
 notes_of() {
-  name="$1" awk '
+  {
+    printf '%s\n' "$2" "the $1 $2"
+    if [ "$1" = effort ] && [ -f "$states/$2" ]; then values worktree "$states/$2"; fi
+  } | awk '
+    pass == 1 { names[$0]; next }
     /^  / { if (found) print; next }
-    { found = index($0, "find: " ENVIRON["name"] ": ") == 1 }
-    found { print "  " substr($0, length("find: " ENVIRON["name"] ": ") + 1) }' "$choice/again.notes"
+    {
+      found = 0
+      if (!seen[$0]++) for (name in names) {
+        if (index($0, "find: " name ": ") == 1 || index($0, "find: " name " has ") == 1) found = 1
+      }
+      if (found) print "  " substr($0, 7)
+    }' pass=1 - pass=2 "$choice/again.notes"
+}
+
+# Usage: wait_for_end <process ID>. Waits up to 5 seconds, because a folder stays while a program works in it.
+wait_for_end() {
+  tries=0
+  while is_alive "$1" && [ "$tries" -lt 25 ]; do
+    sleep 0.2
+    tries=$((tries + 1))
+  done
 }
 
 run_commands() {
   while IFS="$tab" read -r why number group kind size _ name command; do
     if [ "$why" != run ]; then
       say "$number stays, because $why: $name"
-      notes_of "$name" >&2
+      notes_of "$kind" "$name" >&2
       result=skipped
     elif (cd "${HOME:-/}" && sh -c "$command") >"$choice/output" 2>&1 </dev/null; then
       result=ran
+      [ "$kind" != program ] || wait_for_end "$name"
     else
       result=failed
     fi
@@ -234,20 +268,24 @@ run_commands() {
   done <"$choice/compared"
 }
 
+# Usage: print_results <1 if the last search worked, or nothing>
 print_results() {
-  awk -F '\t' -v OFS='\t' "$human"'
+  awk -F '\t' -v OFS='\t' -v searched="$1" "$human"'
     pass == 1 { group[$2, $5] = $1; size[$2, $5] = $3; next }
     {
       listed = ($4, $6) in group
       freed = "-"
-      if ($1 != "skipped" && $5 != "-") {
+      # A search that failed does not show that a thing is gone.
+      unknown = $1 == "ran" && !listed && !searched
+      if ($1 != "skipped" && !unknown && $5 != "-") {
         freed = listed ? (size[$4, $6] == "-" ? 0 : $5 - size[$4, $6]) : ($1 == "failed" ? 0 : $5)
         if (freed < 0) freed = 0
         total += freed
       }
       result = $1
       if (result == "ran") {
-        if ($4 == "cache") result = "cleaned"
+        if (unknown) result = "unknown"
+        else if ($4 == "cache") result = "cleaned"
         else if (!listed) result = $4 == "program" ? "stopped" : "removed"
         else if (group[$4, $6] != $3 && $4 == "container") result = "stopped"
         else result = "stayed"
@@ -261,17 +299,19 @@ run() {
   open_choice "$1"
   shift
   choose "$@" >"$choice/chosen" || exit 2
+  # This file gets a line after each command, so it shows what ran if something ends this script.
+  : >"$choice/results"
   complete=1
   # A list that is not complete is still true for the lines that it has.
   search again || complete=
   compare >"$choice/compared"
-  : >"$choice/results"
   run_commands
+  searched=1
   if ! search after; then
-    complete=
+    complete='' searched=''
     say "the last search failed in part, so check yourself what is gone"
   fi
-  print_results
+  print_results "$searched"
   [ -n "$complete" ] || exit 1
 }
 

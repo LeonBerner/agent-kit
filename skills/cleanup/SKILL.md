@@ -26,6 +26,9 @@ The first line of the list names the choice folder, which the later commands nee
 the kind, the size, the age in days, the name and a remark. The notes on stderr say what gets lost and who uses a thing. If
 the exit code is 1, the list is not complete. Say so, and name the part that is missing.
 
+If the output is cut, read all of it before you go on: in the file that the tool names, or else in the files `table` and
+`list.notes` in the choice folder.
+
 ## 2. Show
 
 Write the list in your answer, because the user does not see the output of a command. Make a table for each group that has
@@ -75,6 +78,11 @@ Then ask for the numbers, and stop. Do not use a form with a few options, becaus
 Run `sh "${CLAUDE_SKILL_DIR}/scripts/choice.sh" run "<choice folder>" <number>...` with exactly the chosen numbers, and
 with the longest timeout that you can set. It looks again, skips what changed after the list, and runs only the command that
 belongs to each number.
+
+- If the exit code is 1, a search failed in part. For a line with the result `unknown`, look yourself if the thing is gone,
+  and change nothing.
+- If the command ends early, read `results` in the choice folder. It has a line for each number that is done: `ran`,
+  `failed` or `skipped`, then the number and the name. The next one may be done in part. Report this, and make a new list.
 
 Do not remove a thing in another way. If a line has the result `skipped`, `failed` or `stayed`, do not try it again with
 another command or with `--force`. Give the reason, and let the user decide. For a new try, start again with a new list.

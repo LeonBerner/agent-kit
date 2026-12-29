@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 script="$PWD/skills/cleanup/scripts/choice.sh"
 tab=$'\t'
 work="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/cleanup-choice.XXXXXX")" && pwd -P)"
-trap 'rm -rf "$work"' EXIT
+program=""
+trap '[[ -z "$program" ]] || kill "$program" 2>/dev/null || true; rm -rf "$work"' EXIT
 
 fail() {
   echo "cleanup-choice: $*" >&2
@@ -30,6 +31,8 @@ session_one="$sessions/-project-one/11111111-1111-4111-8111-111111111111"
 session_two="$sessions/-project-two/22222222-2222-4222-8222-222222222222"
 session_three="$sessions/s/333333333333"
 session_git="$sessions/s/444444444444"
+large_one="$sessions/s/555555555555"
+large_two="$sessions/s/666666666666"
 mkdir -p "$HOME" "$own/scratchpad" "$work/gradle/caches"
 git config --global user.name test
 git config --global user.email test@example.com
@@ -70,6 +73,10 @@ for session in "$session_one" "$session_two" "$session_three"; do
   mkdir -p "$session"
   echo text >"$session/file"
 done
+for session in "$large_one" "$large_two"; do
+  mkdir -p "$session"
+  head -c 11000000 /dev/zero >"$session/file"
+done
 mkdir -p "$session_git"
 git init -q "$session_git/repo"
 head -c 2000000 /dev/zero >"$work/gradle/caches/file"
@@ -81,6 +88,8 @@ expect "^[0-9]*${tab}old${tab}worktree${tab}[^${tab}]*${tab}[0-9]*$tab$work/old$
 expect "^[0-9]*${tab}data${tab}worktree$tab.*$tab$work/changed${tab}by hand\$"
 expect "${tab}3 temporary folders of sessions of all projects, each one below 10 MB$tab-\$"
 expect "$tab$session_git${tab}with git repositories or worktrees\$"
+expect "$tab$large_one${tab}of an unknown project\$"
+expect "$tab$large_two${tab}of an unknown project\$"
 ! grep -qF "$own" <(tail -n +2 "$work/out") || fail "the present session is in the list"
 grep -q "untracked files" "$work/err" || fail "the reason for the changed worktree is missing"
 
@@ -135,5 +144,44 @@ grep -q "it is in the group data now" "$work/err" || fail "nothing says that the
 grep -q "?? new" "$work/err" || fail "nothing names the file that keeps the worktree"
 [[ ! -e "$work/gradle/caches" && ! -e "$session_two" && ! -e "$session_three" ]] || fail "a chosen thing is still there"
 [[ -f "$work/changed/new" && -d "$session_git/repo" ]] || fail "a thing that had to stay is gone"
+
+# --- A program and the worktree in which it works, which has a lower number ---
+
+make_old() {
+  git -C "$work/repo" worktree add -q "$work/old" old
+  touch -t 202001010000 "$work/old/file" "$work/old/.git" "$work/old"
+}
+
+make_old
+# Without a terminal, as a program that an earlier session left.
+program="$(perl -MPOSIX -e '
+  chdir shift @ARGV or die;
+  my $pid = fork;
+  if ($pid) { print $pid; exit }
+  POSIX::setsid();
+  open STDOUT, ">", "/dev/null";
+  open STDERR, ">", "/dev/null";
+  exec "sleep", "300"' "$work/old" </dev/null)"
+run_list
+old="$(number_of "$work/old$tab")"
+sleeper="$(number_of "${tab}program$tab-${tab}0$tab$program$tab")"
+[[ "$old" -lt "$sleeper" ]] || fail "the program comes before the worktree in the list, so this shows nothing"
+run_choice "$old" "$sleeper"
+expect "^stopped$tab$sleeper${tab}program$tab$program$tab"
+expect "^removed$tab$old${tab}worktree$tab$work/old$tab"
+program=""
+
+# --- The last search fails, because its folder is gone ---
+
+make_old
+(cd "$work/repo" && sh "$script" list --session "$own/scratchpad" "$work/old" >"$work/out" 2>"$work/err")
+choice="$(sed -n "s/^choice$tab//p" "$work/out")"
+old="$(number_of "$work/old$tab")"
+result=0
+sh "$script" run "$choice" "$old" >"$work/out" 2>"$work/err" || result=$?
+[[ "$result" == 1 && ! -e "$work/old" ]] || fail "run gave $result, or the worktree is still there"
+expect "^unknown$tab$old${tab}worktree$tab$work/old$tab-\$"
+expect "^total$tab.*${tab}0 KB\$"
+[[ -d "$large_one" && -d "$large_two" ]] || fail "a scratchpad that nobody chose is gone"
 
 echo "cleanup-choice: ok"
