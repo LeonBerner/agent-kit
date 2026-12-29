@@ -73,3 +73,7 @@ Run `test/smoke.sh` before each commit. It does not run a model, so try a new sk
 
 After a change of `attack-box.sh` or `attack.Dockerfile` in `skills/review/scripts/`, also run `test/attack-box.sh`. It
 starts a real virtual machine and takes about 10 minutes, so `test/smoke.sh` does not run it.
+
+Before you change the `description` of a skill, or add a skill that Claude can start by itself, add or correct its
+cases in `evals/`. After the change, run `test/triggers.sh`. It asks a real model and costs about 4 USD, so
+`test/smoke.sh` does not run it. To run one case, use `test/triggers.sh --case <name>`.
