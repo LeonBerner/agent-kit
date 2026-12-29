@@ -64,6 +64,7 @@ test/update.sh
 test/alone-config.sh
 test/alone-review.sh
 test/alone-next.sh
+test/alone-run.sh
 
 names=()
 for file in skills/*/SKILL.md agents/*.md; do
