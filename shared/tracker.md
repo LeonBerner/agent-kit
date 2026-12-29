@@ -73,16 +73,73 @@ can write to the repository. Check each author once. If the call fails, or there
 | | Issues | Markdown |
 | --- | --- | --- |
 | Can start | Open, and each blocker is met | `Status: open`, and each task in "Depends on" is met |
-| In progress | Assigned, or the label that the project uses, with the branch, the ID of the effort and the original branch of the project folder in a comment | `Status: in progress`, with the branch, the ID of the effort and the original branch of the project folder |
-| Done | Closed by the merge of its pull request, with `Closes #12` in the text | `Status: done`, with the branch or the pull request, the ID of the effort and the original branch, in the same commit as the work |
+| In progress | Assigned, or the label that the project uses, with the branch and the ID of the effort in a comment | `Status: in progress`, with the branch and the ID of the effort |
+| Done | Closed after the merge of its pull request, as "Close the issues" says | `Status: done`, with the branch or the pull request and the ID of the effort, in the same commit as the work |
 
-If a test writer started on the task, a note stands beside the branch. When it is done, the snapshot and the list of its
-test files replace the note, as the `lead` skill says.
+"The record" says where the status goes if you may not write to the issues.
 
 A blocker is met when its finished work is in the branch that the next task starts from. It does not have to be merged.
 
-When a `critic` finds the plan ready, write `Critique: ready, <date>` in the epic or the file. Remove the line if a
-requirement, a decision or a task changes.
+When a `critic` finds the plan ready, write `Critique: ready, <date>` in the record. Remove the line if a requirement, a
+decision or a task changes.
 
-Do not close an issue by hand before its work is merged. Close the epic when all its tasks are done and the user
-agrees. When a decision changes, change the epic or the file, and each issue that repeats it.
+When a decision changes, change it in the record. If you may write to the issues, also change each
+issue that repeats it.
+
+## The record
+
+The record is what the next session and the agents need to know: the status of each task with its branch, what a test
+writer left, `Critique: ready`, and each answer or decision that the plan does not have yet. It has one place:
+
+| The plan is in | The user said yes to write to the issues | The place |
+| --- | --- | --- |
+| Markdown | Not needed | The file of the plan |
+| Issues | Yes | The issues. The status and the test writer go in a comment on the issue of the task, and the rest in the epic. |
+| Issues | No | The notes of the effort, on this machine only |
+
+The yes comes from the user in the conversation, and a yes to pull requests does not cover it. Without it, change nothing
+in an issue: no new issue, comment, text, label or assignee. "Close the issues" says how a pull request names the issue.
+
+If the yes comes later, copy the notes to the issues first. Then clear all notes except `plan` and `original-branch`, so
+that an old `critique` cannot say `ready`. The notes of a finished effort cannot change. They count until they are
+copied to another effort or to the issues.
+
+`effort.sh note <ID> <key> <value>` of the `lead` skill writes a note, and `effort.sh notes <ID>` prints all. A new value
+replaces the old one with the same key, and an empty one clears it. Write a value on one line. The keys are:
+
+- `task-<number>`: the status, the branch, the start commit and the pull request, such as
+  `done, feat/issue-12-login, from 1a2b3c4, pull request 15`. If the task has no number, use a word.
+- `task-<number>.tests`: what a test writer left
+- `critique`: `ready, <date>`
+- `end`: `done, <date>`, with the pull request or the branch of the fix, if "The end" of `lead` made one
+- `answer-<number>`: an answer or a decision, with the task that it is for
+- `plan` and `original-branch`: the link or the absolute path of the plan, and the branch that the project folder was on
+  before the effort. Note these two for each effort, and only these two with a yes or a markdown plan. Never write the
+  original branch in an issue or a plan.
+
+What the user allows, such as commits or merges, is never in the record, because it holds only for one conversation. An
+agent does not see the notes. Give each one the answers and decisions together with the text of the issue.
+
+## Close the issues
+
+Close an issue only if the user said yes to writing and to closing in this conversation. Without both, write `Refs #12` in
+the pull request and the commits, close nothing, and name in the report the issues that the user must close after the merge.
+If an open pull request of the plan still has `Closes`, change it to `Refs` if you may change pull requests. If you may not,
+tell the user before the merge.
+
+With both, write `Closes #12` in the pull request. The forge then closes the issue at a merge into the default branch.
+After each merge, at the end, and when a later session continues, look at each task of the plan whose issue is still open:
+
+1. Check that its pull request is merged, such as with `gh pr view <number> --json state,baseRefName,mergeCommit`. A status
+   or a comment that says so is not enough.
+2. If it was merged into another branch, check that the work is in the default branch now. Fetch, and look for its merge
+   commit there with `git merge-base --is-ancestor`. After a squash, look for a merged pull request from that other branch
+   into the default branch, and compare the files.
+3. If both are true, close the issue with a short comment that names the pull request. But if somebody opened the issue
+   again after the merge, or reverted the work, leave it open and ask.
+
+Close the epic without another question when the issues of all its tasks are closed and "The end" is done. If "The end"
+had a fix, steps 1 and 2 must be true for its pull request too.
+
+Never close an issue that is not part of the plan, that was not done, or whose work is not merged. If you cannot tell, leave
+it open and say so in the report.

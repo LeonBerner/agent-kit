@@ -7,6 +7,8 @@
 #   effort.sh list                             prints the ID, the status, the last change and the project of each effort
 #   effort.sh worktree <ID> <absolute path>    notes a worktree before it is made
 #   effort.sh made <ID> <absolute path>        marks a noted worktree right after "git worktree add"
+#   effort.sh note <ID> <key> <value>          keeps a value of the caller, and replaces an older one with this key
+#   effort.sh notes <ID>                       prints the key and the value of each note
 #   effort.sh remove <ID>                      removes the things of the effort, and keeps all that can hold work
 #
 # An effort marks its things in Docker with the label kit.effort=<ID>, or with a Compose project whose name starts with
@@ -28,6 +30,13 @@
 # - All background sessions of Claude Code have the same supervisor above them. If the program of such a session has
 # another name than claude, such as its version, and the supervisor has this name, the script notes the supervisor.
 # Then it takes all background sessions for the same one, and refuses none of them.
+#
+# A note is for a person or an agent that continues the effort later. A key has only a-z, 0-9, "-" and ".", and a value
+# has no control character. A note changes nothing of the effort itself, also if its key is "status" or "owner". note and
+# notes do not check the session. The notes stay after remove.
+#
+# Run the commands that change the same effort one after the other. note writes the whole state file again, and worktree
+# and made add a line. So at the same moment, a line can get lost, and remove then never sees that worktree.
 #
 # stdout has a tab between the fields of a line, and messages for a person go to stderr. The state file has a line for
 # each value, also with a tab, and keeps the lines that this script does not know.
@@ -498,6 +507,27 @@ worktree() {
   printf 'worktree\t%s\n' "$path" >>"$state"
 }
 
+note() {
+  case "$2" in
+    '' | *[!a-z0-9.-]*) die 2 "the key of a note has only a-z, 0-9, '-' and '.'" ;;
+  esac
+  case "$3" in
+    *[[:cntrl:]]*) die 2 "the value of a note has a control character, such as a new line. Write it on one line" ;;
+  esac
+  find_effort "$1"
+  refuse_finished
+  {
+    awk -v start="note$tab$2$tab" 'index($0, start) != 1' "$state"
+    printf 'note\t%s\t%s\n' "$2" "$3"
+  } >"$states/.$id.$$"
+  mv "$states/.$id.$$" "$state"
+}
+
+notes() {
+  find_effort "$1"
+  values note "$state"
+}
+
 made() {
   check_tree_path "$2"
   find_effort "$1"
@@ -548,7 +578,7 @@ remove() {
 }
 
 case "${1:-} $#" in
-  "begin 3" | "resume 2" | "list 1" | "worktree 3" | "made 3" | "remove 2") "$@" ;;
+  "begin 3" | "resume 2" | "list 1" | "worktree 3" | "made 3" | "note 4" | "notes 2" | "remove 2") "$@" ;;
   *)
     sed -n 's/^#   //p' "$0" >&2
     exit 2
