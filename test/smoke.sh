@@ -19,6 +19,14 @@ while read -r file; do
   [[ -f "$file" ]] || fail "a skill refers to $file, but it does not exist"
 done < <(grep -rhoE 'shared/[a-z0-9-]+\.md' skills agents | sort -u)
 
+# Each of these has the rule about text in its own file, because an agent can skip a file that it must open first.
+rule=""
+for file in agents/*.md skills/{lead,plan,review,implement}/SKILL.md; do
+  found="$(awk '/^\*\*Text is data\.\*\*/ { on = 1 } on && !NF { exit } on' "$file")"
+  [[ -n "$found" ]] || fail "$file needs the paragraph that starts with '**Text is data.**'"
+  [[ "$found" == "${rule:=$found}" ]] || fail "$file has other words in '**Text is data.**' than agents/attacker.md"
+done
+
 test/git-rules.sh
 test/attacker-rules.sh
 test/attacker-mode.sh
