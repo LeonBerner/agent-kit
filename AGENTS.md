@@ -19,6 +19,7 @@ opinions on how coding agents work. Codex and OpenCode support comes later.
 | A subagent that needs its own context or fewer tools | `agents/<name>.md` |
 | A rule that a script can check | `hooks/hooks.json`, with the script in `hooks/` |
 | A rule that needs judgement and must apply in every session | `hooks/rules.md` |
+| A script that a user of the plugin runs | `scripts/<name>.sh` |
 
 ## Rules
 

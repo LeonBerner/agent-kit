@@ -21,6 +21,7 @@ done < <(grep -rhoE 'shared/[a-z0-9-]+\.md' skills agents | sort -u)
 
 test/git-rules.sh
 test/design-check.sh
+test/update.sh
 
 names=()
 for file in skills/*/SKILL.md agents/*.md; do
