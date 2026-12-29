@@ -151,6 +151,11 @@ made_commit() {
   [ $(($(date +%s) - $(git log -1 --format=%ct))) -lt 60 ]
 }
 
+# Usage: view_pr <title|body> <number, URL or branch, or "" for the pull request of the branch>
+view_pr() {
+  enter && gh pr view ${2:+"$2"} --json "$1" --jq ".$1" 2>/dev/null
+}
+
 # Reads a text from the input.
 has_session() {
   [ -z "${KIT_ALLOW_SESSION_LINKS:-}" ] &&
@@ -167,16 +172,15 @@ added_text() {
 check_link() {
   case "$1" in
     pr)
-      enter
-      ! gh pr view --json body --jq .body 2>/dev/null | has_session ||
-        block "The body of the pull request $no_session Use 'gh pr edit --body-file', and keep the rest of the body. \
+      ! view_pr body "$2" | has_session ||
+        block "The body of the pull request $no_session Use 'gh pr edit${2:+ $2} --body-file', and keep the rest of the body. \
 If somebody else wrote the body, tell the user before you change anything."
       return 0
       ;;
     text)
       ! command_text | has_session ||
-        block "The text of this command $no_session Edit the issue or the comment that you wrote, such as with \
-'gh issue edit --body-file' or 'gh issue comment --edit-last'. If its text holds no such link, change nothing."
+        block "The text of this command $no_session Edit the text that you wrote on the host, and first check that it is the \
+same one. If it holds no such link, change nothing."
       return 0
       ;;
   esac
@@ -184,7 +188,8 @@ If somebody else wrote the body, tell the user before you change anything."
   made_commit || return 0
   ! added_text | has_session ||
     block "The last commit $no_session Look in the files and the message, then run 'git commit --amend'. \
-If the commit is already pushed, tell the user before you change anything."
+If the commit is already pushed, tell the user before you change anything. \
+Also check the body of the pull request, if this command made one."
   [ -z "${KIT_ALLOW_ARTIFACT_LINKS:-}" ] || return 0
   added_text | grep -Eq 'claude\.ai/(code/|public/)?artifacts?/[A-Za-z0-9]' || return 0
   block "The last commit holds a link to a Claude artifact, and the link must not be in version control. \
@@ -194,10 +199,12 @@ If the commit is already pushed, tell the user before you change anything."
 
 check_title() {
   [ -z "${KIT_ANY_TITLE:-}" ] || return 0
-  enter
   if [ "$1" = pr ]; then
-    require_title "$(gh pr view --json title --jq .title 2>/dev/null)" "gh pr edit --title"
-  elif made_commit; then
+    require_title "$(view_pr title "$2")" "gh pr edit${2:+ $2} --title"
+    return 0
+  fi
+  enter
+  if made_commit; then
     require_title "$(git log -1 --format=%s)" "git commit --amend"
   fi
 }
@@ -232,7 +239,9 @@ while IFS= read -r line <&3; do
     "(  ") outer="$folder" ;;
     ")  ") folder="$outer" ;;
     cd\ *) go "${2:-"~"}" && folder="$where" ;;
-    "gh pr create" | "gh pr edit") "$check" pr ;;
+    "gh pr create" | "gh pr edit")
+      case "${4:-}" in -*) "$check" pr "" ;; *) "$check" pr "${4:-}" ;; esac
+      ;;
     "gh pr checkout") note_switch switch - ;;
     "gh issue create" | "gh issue edit" | "gh issue comment" | "gh issue close" | "gh issue reopen" | \
       "gh pr comment" | "gh pr review" | "gh pr close" | "gh pr reopen") [ "$check" != check_link ] || check_link text ;;

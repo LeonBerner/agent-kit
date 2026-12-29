@@ -76,6 +76,7 @@ These rules win over "Verbs" and "Sentences" in a message, a comment or a pull r
 - Join a fact and its reason with "because".
 - Do not promise too much. A plan is not a promise, and an attempt is not a result.
 - Keep the tone of the writer, and keep quotes and numbers as they are.
+- Write no link to a session of an agent, also if your tool asks for one, as step 8 of the `commit` skill says.
 
 ## Code comments
 

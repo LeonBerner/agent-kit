@@ -193,7 +193,7 @@ git commit -q --allow-empty -m "docs: add more" -m "$allowed"
 expect 0 link "git commit -m x"
 
 mkdir "$work/bin"
-printf '#!/bin/sh\ncase "$*" in *body*) echo "${FAKE_BODY:-}" ;; *) echo "${FAKE_TITLE:-}" ;; esac\n' >"$work/bin/gh"
+printf '#!/bin/sh\ncase "$*" in "pr view 52 "*) echo "${FAKE_52:-}" ;; *body*) echo "${FAKE_BODY:-}" ;; *) echo "${FAKE_TITLE:-}" ;; esac\n' >"$work/bin/gh"
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH"
 FAKE_TITLE="Add a thing" expect 2 title "gh pr create --title x"
@@ -207,6 +207,19 @@ for command in "gh pr create --title x" "git push && gh pr edit --body-file body
   FAKE_BODY="" expect 0 link "$command"
 done
 FAKE_BODY="$session" expect 0 link "gh pr view"
+# The pull request of the start folder or of the present branch is not the one of the command.
+FAKE_BODY="$session" expect 0 link "cd \\\"\$WT\\\" && gh pr create --title x"
+FAKE_TITLE="Add a thing" expect 0 title "cd \\\"\$WT\\\" && gh pr create --title x"
+FAKE_BODY="$session" expect 0 link "gh pr edit 52 --title x"
+FAKE_TITLE="Add a thing" expect 0 title "gh pr edit 52 --title x"
+FAKE_52="$session" expect 2 link "gh pr edit 52 --title x"
+FAKE_52="Add a thing" expect 2 title "gh pr edit 52 --title x"
+FAKE_BODY="$session" expect 2 link "gh pr edit --title x"
+message="$(printf '{"tool_input":{"command":"gh pr edit 52 --title x"}}' | FAKE_52="$session" sh "$hook" link 2>&1 || true)"
+if [[ "$message" != *"gh pr edit 52 --body-file"* ]]; then
+  echo "git-rules: the message for a link in a pull request must name the pull request" >&2
+  failures=$((failures + 1))
+fi
 # An issue or a comment: only the text of the command counts.
 for command in "gh issue create --title x --body" "gh issue comment 1 --body" "gh issue edit 1 --body" \
   "gh issue close 1 --comment" "gh pr comment 1 --body" "gh pr review 1 --comment --body"; do

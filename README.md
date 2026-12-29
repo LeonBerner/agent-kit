@@ -247,9 +247,10 @@ Add the variable to `.claude/settings.json` in the project, then start a new ses
 The checks cover only the commands that Claude runs. The title check runs after the commit.
 
 `KIT_ALLOW_SESSION_LINKS` allows links to a session. Without it, the check runs after the command, so the link can be
-public for a moment. It reads the last commit, and the body of the pull request of the present branch. For an issue or a
-comment, it reads only the text of the `gh` command. So it does not see a link in a file for `--body-file`, or one that
-goes through `gh api`, an MCP tool or the tool of another git host.
+public for a moment. It reads the last commit, and the body of the pull request of the present branch, or of the one that
+stands directly after `gh pr edit`. For an issue or a comment, it reads only the text of the `gh` command. So it does not
+see a link in a file for `--body-file`, or one that goes through `gh api`, an MCP tool or the tool of another git host. It
+also does not see a `gh` command after a heredoc.
 
 The check for the default branch is a help against a mistake, and not a border. For example, it does not see a commit in
 a folder from a variable, such as `cd "$DIR"`, a commit after a heredoc or in an `if`, a commit that a script makes, or
