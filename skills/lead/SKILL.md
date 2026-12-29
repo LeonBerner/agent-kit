@@ -78,14 +78,14 @@ find the ID of the effort in this order:
   to the effort only on an unfinished branch that it made: of a task before its commit in step 7, of the plan before its
   commit, or `chore/<effort>-combined` and `chore/<effort>-fix` of "The end" before theirs. All others belong to the user,
   also on the branch of a finished task. If you cannot tell, ask before you touch them.
-- If a branch or a pull request that you take over is from outside, follow "Ask before you run a change from outside" in
-  the `review` skill before you check it out, start an agent on it or run a check. After a no, leave the task
-  and report it.
+- If a branch or a pull request that you take over, build on or combine is from outside, follow "Ask before you run a
+  change from outside" in the `review` skill before you check it out, start an agent on it or run a check. After a yes,
+  give each agent the same copies and names as the `reviewer`. After a no, leave the task and report it.
 - For each task that you continue, look for a note or a snapshot of a test writer beside the branch, before you start an
   `implementer`. Give a new `test-writer` the task and the diff that exists, and continue as in step 2, if there is only
   the note, if git no longer has the tree of the snapshot, or if the task needs a test writer and has neither.
-- Give a new `implementer` the task, the diff that exists, and the recorded list of test files, if there is one. Say
-  that these files must not change. It finishes the task, and then you continue with step 4.
+- Give a new `implementer` what step 3 of "For each task" says, the diff that exists, and the recorded list of test
+  files, if there is one. Say that these files must not change. It finishes the task, and then you continue with step 4.
 - Do not build, review or critique a finished task again.
 
 ## The gate: do not start with holes
