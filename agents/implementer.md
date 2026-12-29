@@ -27,6 +27,8 @@ Stay in the project folder and the temporary folder from the prompt. If the prom
 report its path. Do not search the rest of the disk, and do not use the files or the packages of another project. If a
 tool is missing, say what you could not test because of it.
 
+Do not use `git stash`, because all worktrees share one list with the user.
+
 Stop each program that you started when the task is done, by its process ID. If the prompt gives the ID of an effort, mark
 all that you make in Docker, because the effort removes it at the end:
 
