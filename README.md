@@ -65,11 +65,14 @@ seconds, Claude Code blocks the call, also if the call is not from the attacker.
 PreToolUse:Bash hook error: [sh "${CLAUDE_PLUGIN_ROOT}/hooks/attacker-rules.sh"]: failed; blocking because onFailure is "block"
 ```
 
-This happens if the folder of the kit is gone. For example, an update removed the old folder while a session was open,
-or you moved the clone. Claude cannot repair this, because its commands are blocked too:
+If the message says `timed out` and not `failed`, the machine was probably very busy, so try again first.
+
+If it says `failed`, the folder of the kit is probably gone. For example, an update removed the old folder while a
+session was open, or you moved the clone. Claude cannot repair this, because its commands are blocked too:
 
 1. Start a new session, or run `/reload-plugins` in the open one.
-2. If the calls are still blocked, install the plugin again in a terminal, as in [Install](#install), and repeat step 1.
+2. If the calls are still blocked, run `claude plugin marketplace remove agent-kit` in a terminal, install the plugin as in
+   [Install](#install), and repeat step 1.
 3. If that does not help, run `claude plugin disable kit@agent-kit` in a terminal, and repeat step 1.
 
 ## Uninstall
