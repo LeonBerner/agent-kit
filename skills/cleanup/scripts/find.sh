@@ -7,8 +7,9 @@
 #
 # It looks at the project of the folder and at all projects below it, but not in the known dependency folders. Without a
 # folder, it takes the present one. Efforts, sessions, things in Docker and caches are always those of the whole machine.
-# --session names the temporary folder of the present session, or a folder in it, and leaves this session out. Without
-# it, the present session can be in the list.
+# A session has a temporary folder for its scratchpad and one for its background tasks. --session names the first one, or
+# a folder in it, and leaves it out. Without it, the scratchpad of the present session can be in the list. The second one
+# is left out if CLAUDE_CODE_SESSION_ID has the ID of the session.
 #
 # stdout has a line for each leftover: the group, the kind, the size in KB, the age in days, the name and the command
 # that removes it, with a tab between them. The age counts from the last change of a file, the start of a program or of
@@ -20,7 +21,8 @@
 #   cache         a cache that all projects share, from caches.sh
 #
 # stderr has the reasons and what gets lost. The commands can run later: each one refuses if the leftover changed after
-# the list. A command never deletes a branch.
+# the list. But for a volume, the command only checks that it is the same one and that no container uses it, and for a
+# stopped container, that it is the same one and does not run. A command never deletes a branch.
 #
 # Exit codes: 0 it worked, also if Docker does not run. 1 an error, and the list is not complete. 2 wrong arguments, or
 # no such folder.
@@ -295,6 +297,12 @@ check_use() {
 # refuse to remove it. Also sets losses, size and newest. It needs git_dir.
 judge_tree() {
   reasons="" in_use="" removable=1
+  # This comes first, so that the command refuses a file that somebody adds during the other checks.
+  measure "$1"
+  if [ -z "$complete" ]; then
+    in_use="a part of it could not be read"
+    removable=
+  fi
   check_work "$1"
   [ -z "$(printf '%s\n' "$files" | sed '/^!! /d')" ] || removable=
   if [ -d "$git_dir/modules" ] || git_in "$1" ls-files -s | grep -q '^160000 '; then
@@ -304,13 +312,11 @@ judge_tree() {
     removable=
   fi
   check_use "$1"
-  in_use="$busy"
+  [ -z "$busy" ] || in_use="${in_use:+$in_use, }$busy"
   if [ -e "$git_dir/locked" ]; then
     in_use="${in_use:+$in_use, }it is locked"
     removable=
   fi
-  measure "$1"
-  [ -n "$complete" ] || in_use="${in_use:+$in_use, }a part of it could not be read"
 }
 
 # Usage: list_worktree <its folder in the git folder of the project>
@@ -354,7 +360,7 @@ list_worktree() {
   fi
   [ -z "$in_use" ] || say "$path: $in_use"
   command=-
-  [ -z "$removable" ] || command="$(remove_command worktree "$path" "$(losses_stamp)")"
+  [ -z "$removable" ] || command="$(remove_command worktree "$path" "$(losses_stamp)-$files_stamp")"
   emit "$group" worktree "$size" "$age" "$path" "$command"
 }
 
@@ -511,7 +517,7 @@ list_session() {
   [ "$git_count" = 0 ] || say "$1 has $git_count git repositories or worktrees"
   command=-
   if [ -n "$complete" ]; then
-    command="$(remove_command session "$1" "$newest-$count")"
+    command="$(remove_command session "$1" "$files_stamp")"
   else
     say "$1 has no command, because a part of it could not be read"
   fi
@@ -525,10 +531,11 @@ list_sessions() {
     return 0
   fi
   seen_sessions="$(seen_line "$sessions")"
-  for session in "$sessions"/*/*/; do
+  for session in "$sessions"/s/*/ "$sessions"/-*/*/; do
     session="${session%/}"
+    is_session_folder "${session#"$sessions"/}" || continue
     [ -d "$session" ] && [ ! -L "$session" ] && [ ! -L "${session%/*}" ] || continue
-    [ "$session" != "$present" ] || continue
+    [ "$session" != "$present" ] && [ "${session##*/}" != "${CLAUDE_CODE_SESSION_ID:-}" ] || continue
     # To ask the system for each folder would take most of the time. These letters are the same everywhere.
     case "${session#"$sessions"/}" in
       *[!A-Za-z0-9/._-]*) start_job list_session "$session" "" ;;
@@ -634,12 +641,11 @@ sessions="$(cd "${CLAUDE_CODE_TMPDIR:-$default_temporary}/claude-$(id -u)" 2>/de
 present=
 if [ -n "$session" ]; then
   present="$(cd "$session" 2>/dev/null && pwd -P)" || die 2 "there is no folder '$session'"
-  case "$present" in
-    "${sessions:-/dev/null}"/*/*) ;;
-    *) die 2 "$session is not in the temporary folder of a session below ${sessions:-CLAUDE_CODE_TMPDIR}" ;;
-  esac
   session_rest="${present#"$sessions"/*/}"
   present="${present%"$session_rest"}${session_rest%%/*}"
+  if [ -z "$sessions" ] || ! is_session_folder "${present#"$sessions"/}"; then
+    die 2 "$session is not in the temporary folder of a session below ${sessions:-CLAUDE_CODE_TMPDIR}"
+  fi
 fi
 
 forget_git_environment
@@ -653,16 +659,17 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-sh "$scripts/caches.sh" >"$tmp/caches" 2>"$tmp/caches.err" </dev/null &
-caches=$!
-find_projects "$folder" >"$tmp/found" 2>"$tmp/found.err" &
-search=$!
-
+# This comes before the search, because the search works in the folders and would count as a program that uses them.
 programs_known=1
 if ! read_programs; then
   programs_known=
   say "the programs of this machine could not be listed, so nothing that a program could use counts as old"
 fi
+
+sh "$scripts/caches.sh" >"$tmp/caches" 2>"$tmp/caches.err" </dev/null &
+caches=$!
+find_projects "$folder" >"$tmp/found" 2>"$tmp/found.err" &
+search=$!
 read_docker
 
 list_efforts

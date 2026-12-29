@@ -2,11 +2,14 @@
 # Removes one leftover that find.sh listed. It refuses if the leftover is not the same any more, because somebody can use
 # it again after the list. The last argument is what find.sh saw, so take the whole command from the list.
 #
-#   remove.sh worktree <path> <what gets lost>        removes a worktree if nothing more gets lost, and keeps its branch
-#   remove.sh session <path> <time and files>         deletes the temporary folder of a session
-#   remove.sh program <process ID> <start>            tells a program to end
-#   remove.sh volume <name> <creation>                removes a Docker volume that no container uses
-#   remove.sh image <name> <ID>                       removes a Docker image that no container uses
+# For a volume, it only checks that it is the same volume and that no container uses it. It cannot see if the data in the
+# volume changed after the list.
+#
+#   remove.sh worktree <path> <losses and files>        removes a worktree, and keeps its branch
+#   remove.sh session <path> <files>                    deletes the temporary folder of a session
+#   remove.sh program <process ID> <start>              tells a program to end
+#   remove.sh volume <name> <creation>                  removes a Docker volume that no container uses
+#   remove.sh image <name> <ID>                         removes a Docker image that no container uses
 #
 # Exit codes: 0 it is removed. 1 it is not, and stderr says why. 2 wrong arguments.
 set -eu
@@ -32,6 +35,13 @@ refuse_busy() {
   [ -z "$user_of_folder" ] || die 1 "$1 stays, because the program $user_of_folder works in it"
 }
 
+# Usage: refuse_other_files <folder> <start of the stamp> <stamp of find.sh>
+refuse_other_files() {
+  measure "$1"
+  [ -n "$complete" ] || die 1 "$1 stays, because a part of it could not be read"
+  [ "$2$files_stamp" = "$3" ] || refuse_changed "$1"
+}
+
 worktree() {
   forget_git_environment
   if [ -L "$1" ] || [ ! -f "$1/.git" ] || ! find_git_dirs "$1" || [ "$git_dir" = "$common_dir" ]; then
@@ -40,22 +50,25 @@ worktree() {
   refuse_busy "$1"
   reasons=
   check_work "$1"
-  [ "$(losses_stamp)" = "$2" ] || refuse_changed "$1"
+  refuse_other_files "$1" "$(losses_stamp)-" "$2"
   git_in "$common_dir" worktree remove "$1"
 }
 
 session() {
+  project="${1%/*}"
   case "$1" in
     */../* | */./* | *//*) die 2 "$1 is not the temporary folder of a session" ;;
-    /*"/claude-$(id -u)"/*/*) ;;
+  esac
+  case "${project%/*}" in
+    /*"/claude-$(id -u)") ;;
     *) die 2 "$1 is not the temporary folder of a session" ;;
   esac
+  is_session_folder "${project##*/}/${1##*/}" || die 2 "$1 is not the temporary folder of a session"
   if [ -L "$1" ] || [ ! -d "$1" ]; then
     die 1 "there is no folder $1"
   fi
   refuse_busy "$1"
-  measure "$1"
-  [ "$newest-$count" = "$2" ] || refuse_changed "$1"
+  refuse_other_files "$1" "" "$2"
   rm -rf "$1"
 }
 

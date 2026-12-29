@@ -111,6 +111,8 @@ fi
 export HOME="$root/home" DOCKER_CONFIG="$root/docker"
 export GIT_CONFIG_NOSYSTEM=1
 unset DOCKER_CONTEXT XDG_CONFIG_HOME GIT_CONFIG_GLOBAL GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+# The test sets the ID of a session itself, where it needs one.
+unset CLAUDE_CODE_SESSION_ID
 
 # All the standard tools without Docker, because on Linux they are in the same folder.
 # The git of macOS in /usr/bin only finds the real one, and writes a cache outside of the sandbox each time.
@@ -537,6 +539,37 @@ the_command_for_a_worktree_removes_only_that_one() {
   [[ "$(git -C "$project" for-each-ref)" == "$refs" ]] || wrong "the command changed the branches"
 }
 
+the_command_for_a_worktree_refuses_newer_ignored_files() {
+  local trees="$work/trees" name before
+  for name in unchanged added added-deeper changed changed-in-folder; do
+    add_tree "$trees/$name"
+    mkdir -p "$trees/$name/rebuild/deep"
+    echo one >"$trees/$name/settings.local"
+    echo one | tee "$trees/$name/rebuild/result.txt" >"$trees/$name/rebuild/deep/result.txt"
+  done
+  aged 9 "$project" "$trees"
+  find_leftovers "$project"
+  # These have the same size as before.
+  echo two >"$trees/changed/settings.local"
+  echo two >"$trees/changed-in-folder/rebuild/result.txt"
+  echo two >"$trees/added/rebuild/second.txt"
+  echo two >"$trees/added-deeper/rebuild/deep/second.txt"
+  for name in added added-deeper changed changed-in-folder; do
+    expect data "$trees/$name"
+    before="$(contents "$trees/$name")"
+    run_command "$trees/$name"
+    [[ "$code" != 0 ]] || wrong "the command for '$name' did not refuse"
+    [[ "$(contents "$trees/$name")" == "$before" ]] || wrong "the command for '$name' deleted files"
+  done
+  run_command "$trees/unchanged"
+  [[ "$code" == 0 && ! -e "$trees/unchanged" ]] ||
+    wrong "the command did not remove the worktree that did not change: $(cat "$work/run")"
+}
+
+contents() {
+  [[ ! -d "$1" ]] || find "$1" -type f -exec cksum {} + | sort
+}
+
 a_worktree_in_which_a_program_runs_is_not_old() {
   local trees="$work/trees"
   add_tree "$trees/here"
@@ -572,17 +605,17 @@ all_projects_below_the_folder_are_searched() {
 }
 
 a_tab_or_a_new_line_gives_no_command() {
-  local trees="$work/trees" sessions="$claude/-a-project"
+  local trees="$work/trees"
   add_tree "$trees/tab${tab}name"
   add_tree "$trees/line"$'\n'"old${tab}worktree${tab}1${tab}99${tab}forged${tab}touch pwned"
-  # Without its second line, this name is the folder of a session that runs.
-  mkdir -p "$sessions/runs" "$sessions/runs"$'\n'"no more"
-  start "$sessions/runs" session-server
+  # Without its second line, this name is the project of a session that runs.
+  mkdir -p "$claude/-runs/$session_a/tasks" "$claude/-runs"$'\n'"no more/$session_b/tasks"
+  start "$claude/-runs/$session_a/tasks" session-server
   aged 9 "$project" "$trees" "$claude"
   find_leftovers "$project"
   expect_only_without_command "$trees/tab"
   expect_only_without_command "$trees/line"
-  expect_only_without_command "$sessions/runs"
+  expect_only_without_command "$claude/-runs"
   ! grep -qF "${tab}touch pwned" "$work/out" || wrong "a name made a line of its own"
 }
 
@@ -666,38 +699,93 @@ a_worktree_of_an_active_effort_is_not_old() {
   expect old "$trees/of active-2"
 }
 
-temporary_folders_of_sessions_hold_data() {
-  local sessions="$claude/-a-project" name others
-  others="$CLAUDE_CODE_TMPDIR/claude-$(($(id -u) + 1))/-a-project/session"
-  for name in "$nasty" "${nasty% }" present runs runs-2 typed-prøve new; do
-    mkdir -p "$sessions/$name/scratchpad"
-  done
-  mkdir -p "$others"
-  head -c 300000 /dev/urandom >"$sessions/$nasty/scratchpad/notes"
-  start_in_terminal "$sessions/typed-prøve/scratchpad" typed
-  start "$sessions/runs/scratchpad" session-server
-  aged 9 "$CLAUDE_CODE_TMPDIR"
-  touch "$sessions/new/scratchpad/notes"
-  ln -s "$CLAUDE_CODE_TMPDIR" "$work/link"
+# A session has the folder s/<number> with its scratchpad, and -<project>/<session ID> for its background tasks.
+session_a=0a1b2c3d-1111-4111-8111-000000000001
+session_b=0a1b2c3d-1111-4111-8111-000000000002
+session_c=0a1b2c3d-1111-4111-8111-000000000003
 
-  # Claude Code can name the folder by a link, such as /tmp on macOS, and an agent knows the scratchpad in it.
-  find_leftovers --session "$work/link/${sessions#"$CLAUDE_CODE_TMPDIR/"}/present/scratchpad" "$work/elsewhere"
-  for name in "$nasty" "${nasty% }" runs-2 new; do expect data "$sessions/$name"; done
-  expect_size "$sessions/$nasty" 293 400
-  for name in present runs typed-prøve; do expect_left_out "$sessions/$name"; done
+# Usage: add_sessions <folder below $claude>...
+add_sessions() {
+  local name
+  for name in "$@"; do
+    case "$name" in
+      s/*) mkdir -p "$claude/$name/scratchpad" ;;
+      *) mkdir -p "$claude/$name/tasks" "$claude/$name/started" ;;
+    esac
+  done
+}
+
+temporary_folders_of_sessions_hold_data() {
+  local nasty_session="-$nasty/$session_a" runs="-a-project/$session_b" others name listed
+  listed=("$nasty_session" "-${nasty% }/$session_a" "-a-project/$session_c" s/22222 s/3333)
+  add_sessions "${listed[@]}" "$runs" "-prøve/$session_a" s/2222
+  others="$CLAUDE_CODE_TMPDIR/claude-$(($(id -u) + 1))/s/4444/scratchpad"
+  mkdir -p "$others"
+  # These belong to Claude Code itself.
+  mkdir -p "$claude/bash-edit-diff/$session_a" "$claude/bundled-skills/1.2.3" "$claude/mut/5555"
+  touch "$claude/bash-edit-diff/$session_a/file" "$claude/bundled-skills/1.2.3/file" "$claude/mut/5555/file"
+  head -c 300000 /dev/urandom >"$claude/$nasty_session/tasks/output"
+  start_in_terminal "$claude/-prøve/$session_a/tasks" typed
+  start "$claude/$runs/tasks" task-server
+  start "$claude/s/2222/scratchpad" session-server
+  aged 9 "$CLAUDE_CODE_TMPDIR"
+  touch "$claude/s/3333/scratchpad/notes"
+
+  find_leftovers "$work/elsewhere"
+  for name in "${listed[@]}"; do expect data "$claude/$name"; done
+  expect_size "$claude/$nasty_session" 293 400
+  for name in "$runs" "-prøve/$session_a" s/2222 "bash-edit-diff/$session_a" bundled-skills/1.2.3 mut/5555; do
+    expect_left_out "$claude/$name"
+  done
   expect_left_out "$others"
   expect maybe-in-use "$pid"
-  run_command "$sessions/$nasty"
-  [[ "$code" == 0 && ! -e "$sessions/$nasty" ]] || wrong "the command did not remove the folder: $(cat "$work/run")"
-  for name in "${nasty% }" present runs runs-2 typed-prøve new; do
-    [[ -d "$sessions/$name/scratchpad" ]] || wrong "the command removed the folder of the session $name"
-  done
 
-  CLAUDE_CODE_TMPDIR="$work/link" find_leftovers --session "$sessions/present/" "$work/elsewhere"
-  for name in present runs typed-prøve; do
-    expect_left_out "$sessions/$name"
-    expect_left_out "$work/link/${sessions#"$CLAUDE_CODE_TMPDIR/"}/$name"
+  for name in "$nasty_session" s/22222; do
+    run_command "$claude/$name"
+    [[ "$code" == 0 && ! -e "$claude/$name" ]] || wrong "the command did not remove $name: $(cat "$work/run")"
   done
+  for name in "-${nasty% }/$session_a" "$runs" "-prøve/$session_a" "-a-project/$session_c" s/2222 s/3333; do
+    [[ -d "$claude/$name" ]] || wrong "the command removed the folder $name"
+  done
+}
+
+both_folders_of_the_present_session_are_left_out() {
+  local tasks="-a-project/$session_a" others=("-a-project/$session_b" "-b-project/$session_c" s/11112 s/3333) name
+  add_sessions "$tasks" s/1111 "${others[@]}"
+  aged 9 "$claude"
+  ln -s "$CLAUDE_CODE_TMPDIR" "$work/link"
+  local link="$work/link/${claude##*/}"
+
+  CLAUDE_CODE_SESSION_ID="$session_a" find_leftovers --session "$claude/s/1111/scratchpad" "$work/elsewhere"
+  expect_present "with both" "$tasks" s/1111
+  # Claude Code can name the folder by a link, such as /tmp on macOS.
+  CLAUDE_CODE_SESSION_ID="$session_a" find_leftovers --session "$link/s/1111/" "$work/elsewhere"
+  expect_present "with a link for --session" "$tasks" s/1111
+  CLAUDE_CODE_TMPDIR="$work/link" CLAUDE_CODE_SESSION_ID="$session_a" \
+    find_leftovers --session "$claude/s/1111" "$work/elsewhere"
+  expect_present "with a link for CLAUDE_CODE_TMPDIR" "$tasks" s/1111
+  expect_left_out "$link/$tasks"
+  expect_left_out "$link/s/1111"
+
+  CLAUDE_CODE_SESSION_ID="$session_a" find_leftovers "$work/elsewhere"
+  expect_present "without --session" "$tasks"
+  CLAUDE_CODE_SESSION_ID="" find_leftovers "$work/elsewhere"
+  expect_present "with an empty ID"
+  expect data "$claude/$tasks"
+  find_leftovers --session "$claude/s/1111" "$work/elsewhere"
+  expect_present "without an ID" s/1111
+}
+
+# Usage: expect_present <how it was called> <folder that must be left out>... It uses the others of its caller.
+expect_present() {
+  local before="$failures" how="$1" name
+  shift
+  for name in "$@"; do expect_left_out "$claude/$name"; done
+  for name in "${others[@]}"; do
+    # The path can also have the link.
+    [[ "$(cut -f 1,5 "$work/out")" == *"data$tab"*"/${claude##*/}/$name"$'\n'* ]] || wrong "$name is not in the list"
+  done
+  [[ "$failures" == "$before" ]] || wrong "this was the call $how"
 }
 
 programs_are_maybe_in_use() {
@@ -749,14 +837,14 @@ END
 # On Linux, the script can find the programs without lsof, and then this only repeats what other tests show.
 unknown_programs_make_nothing_old() {
   add_tree "$work/trees/busy"
-  mkdir -p "$claude/-a-project/runs"
+  add_sessions s/2222
   start "$work/trees/busy" tree-server
-  start "$claude/-a-project/runs" session-server
+  start "$claude/s/2222/scratchpad" session-server
   aged 9 "$project" "$work/trees" "$claude"
   PATH="$root/no-lsof:$PATH" find_leftovers "$project"
   [[ -s "$work/err" || "$(uname)" != Darwin ]] || wrong "stderr does not say that the programs are unknown"
   never_old "$work/trees/busy" "a program works there"
-  expect_left_out "$claude/-a-project/runs"
+  expect_left_out "$claude/s/2222"
 }
 
 without_an_answer_of_docker_no_effort_is_old() {
@@ -904,12 +992,14 @@ tests=(
   wrong_arguments_are_refused
   worktrees_are_grouped_by_what_gets_lost
   the_command_for_a_worktree_removes_only_that_one
+  the_command_for_a_worktree_refuses_newer_ignored_files
   a_worktree_in_which_a_program_runs_is_not_old
   all_projects_below_the_folder_are_searched
   a_tab_or_a_new_line_gives_no_command
   efforts_are_grouped_by_age_and_work
   a_worktree_of_an_active_effort_is_not_old
   temporary_folders_of_sessions_hold_data
+  both_folders_of_the_present_session_are_left_out
   programs_are_maybe_in_use
   the_session_that_asks_is_not_a_leftover
   unknown_programs_make_nothing_old

@@ -362,20 +362,22 @@ losses_stamp() {
 }
 
 # Reads all of a folder once. Sets size in KB, newest to the time of the newest file, count to the number of files and
-# git_count to the number of git repos and worktrees. Sets complete to nothing if a part of it could not be read.
+# git_count to the number of git repos and worktrees. Sets complete to nothing if a part of it could not be read. Sets
+# files_stamp to a value that changes if somebody adds, deletes or changes a file. It cannot see a new folder without a
+# file, and it is only as exact as the times of the file system.
 measure() {
   # The first field starts with a 4 only for a folder. The stat of macOS needs 100 times as long if it also prints the
   # device.
   if stat -c %Y / >/dev/null 2>&1; then
-    stat_options="-c %f,%Y,%b,%h,%i"
+    stat_options="-c %f,%Y,%b,%h,%i,%s,%.9Y,%.9Z"
   else
-    stat_options="-f %p,%m,%b,%l,%i"
+    stat_options="-f %p,%m,%b,%l,%i,%z,%Fm,%Fc"
   fi
   # shellcheck disable=SC2086
   measured="$({
     find "$1" -exec stat $stat_options {} + -name .git -exec echo git \; 2>/dev/null || echo incomplete
   } | awk -F , '
-    BEGIN { complete = 1 }
+    BEGIN { complete = 1; stamp = "sort | cksum"; print "" | stamp }
     $1 == "git" { git_count++; next }
     $1 == "incomplete" { complete = ""; next }
     {
@@ -384,11 +386,32 @@ measure() {
       if ($1 ~ /^4/) next
       count++
       if ($2 > newest) newest = $2
+      # The last time also shows a change that kept the size and the date. But for a file with more names, it changes
+      # with each new name, for example when pnpm installs the same package in another project.
+      print $1, $5, $6, $7, ($4 < 2 ? $8 : "") | stamp
     }
-    END { printf "%.0f %.0f %d %d %s\n", blocks / 2, newest, count, git_count, complete }')"
-  read -r size newest count git_count complete <<X
+    END { close(stamp); printf "%.0f %.0f %d %d %s\n", blocks / 2, newest, count, git_count, complete }')"
+  {
+    read -r files_stamp files_stamp_size
+    read -r size newest count git_count complete
+  } <<X
 $measured
 X
+  files_stamp="$files_stamp-$files_stamp_size"
+}
+
+# Usage: is_session_folder <the last two parts of a path below claude-<uid>>. Claude Code gives a session s/<number> for
+# its scratchpad and -<project>/<session ID> for its background tasks. The other folders there are its own.
+is_session_folder() {
+  hex4='[0-9a-f][0-9a-f][0-9a-f][0-9a-f]'
+  # shellcheck disable=SC2254
+  case "$1" in
+    */*/*) return 1 ;;
+    s/*[!0-9]* | s/) return 1 ;;
+    s/*) return 0 ;;
+    -*/$hex4$hex4-$hex4-$hex4-$hex4-$hex4$hex4$hex4) return 0 ;;
+  esac
+  return 1
 }
 
 # Prints when a program started, because the system can give its process ID to another one later.
