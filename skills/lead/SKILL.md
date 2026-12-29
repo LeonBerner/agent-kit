@@ -94,7 +94,7 @@ file or of a section. If it is not here, look in the folder of this file. The ot
    `${CLAUDE_PLUGIN_ROOT}/skills/lead/what-the-attacker-found.md` before step 7 and before you stop the task, also if no
    attacker ran.
 6. **Fix.** Follow "Step 6" in `review.md`. When no blocker of the reviewer is open, start the attacker, if the change
-   needs one and none ran for this task yet. Then follow `what-the-attacker-found.md`.
+   needs one and none ran for it yet. Then follow `what-the-attacker-found.md`.
 7. **Finish.** When no blocker is open, an attacker that the change needs has run, and the checks pass, set the status
    in a markdown plan to done, and commit with the `commit` skill. The tests of a test writer go in the same pull
    request as the code. If the user allowed it, push and open a pull request with the "Review" steps for a person. Name
