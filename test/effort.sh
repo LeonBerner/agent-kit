@@ -1004,7 +1004,7 @@ other_programs_stay() {
 shared_programs_stay() {
   begin shared || return 0
   local tree="$work/trees/shared" app="$HOME/Applications/Some Tool.app/Contents/MacOS" name
-  local names=(tmux screen ssh-agent limactl qemu-system-arm emacs code)
+  local names=(tmux screen ssh-agent limactl qemu-system-arm emacs code sccache ollama)
   add_tree "$tree"
   prepare_program "${names[@]}" java gpg-agent
   mkdir -p "$app"
@@ -1024,6 +1024,22 @@ shared_programs_stay() {
   expect_kept_tree "$tree"
   expect_report kept folder "$folder"
   [[ -d "$folder" ]] || wrong "the folder is gone, but a program works in it"
+  expect_last kept
+}
+
+another_claude_stays() {
+  begin claude || return 0
+  local tree="$work/trees/claude"
+  add_tree "$tree"
+  [[ -e "$work/names/claude" ]] || prepare_program claude
+  prepare_program of-claude
+  in_session orphan "$tree" claude "$root/program" other-claude "$tree" of-claude
+  expect_started other-claude of-claude
+  effort remove "$id"
+  expect_code 0 remove
+  expect_kept_program other-claude "$tree" claude
+  expect_kept_program of-claude "$tree"
+  expect_kept_tree "$tree"
   expect_last kept
 }
 
@@ -1496,6 +1512,7 @@ tests=(
   programs_of_the_effort_stop
   other_programs_stay
   shared_programs_stay
+  another_claude_stays
   a_program_that_does_not_end_stays
   a_program_in_the_project_does_not_keep_the_effort
   remove_does_not_stop_its_own_session

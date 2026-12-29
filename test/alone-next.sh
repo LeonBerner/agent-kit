@@ -222,7 +222,7 @@ run() {
   [[ -n "${NO_NAME:-}" || -e "$folder/$machine/agent-kit/alone/machine" ]] || echo "$machine" >"$folder/$machine/agent-kit/alone/machine"
   code=0
   env "$@" MACHINE="$machine" XDG_STATE_HOME="$folder/$machine" PATH="$folder/bin:$PATH" \
-    sh skills/alone/scripts/next.sh >"$folder/$machine.out" 2>"$folder/$machine.err" || code=$?
+    sh skills/alone/scripts/next.sh ${CLEAR:+clear} >"$folder/$machine.out" 2>"$folder/$machine.err" || code=$?
 }
 
 # claims <machine> <number> [<issue|epic>]
@@ -347,6 +347,31 @@ label 1
 claims m1 1
 starts_nothing m2 4
 has 1 kit-working
+
+start "clear, with the text of alone.sh"
+issue 1
+label 1
+claims m1 1
+issue 2
+label 2
+word="$(cut -f 4 "$folder/m1/agent-kit/alone/starts")"
+printf '%s\n\nRun ended: kit-one-1a\n' "$word" >"$folder/m1/agent-kit/alone/crashed"
+CLEAR=1 starts_nothing m1 4 "no run is left"
+has 1 kit-waits
+has 2 kit-ready
+grep -qx "Run ended: kit-one-1a" "$HUB/bodies" || fail "the comment does not have the text of alone.sh"
+! grep -q "can still be" "$HUB/bodies" || fail "the comment also has the text for an unknown run"
+issue 3
+label 3
+claims m1 2
+CLEAR=1 starts_nothing m1 4 "no run is left"
+grep -q "can still be" "$HUB/bodies" || fail "the text belongs to another run"
+
+start "clear, with a claim that is not clear"
+issue 1
+label 1
+echo kit-working >>"$HUB/1/labels"
+CLEAR=1 starts_nothing m1 1 "not clear which machine"
 
 start "a claim of this machine without a run"
 issue 1; label 1

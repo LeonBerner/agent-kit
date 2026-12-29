@@ -2,13 +2,15 @@
 # Chooses the next issue or epic that the kit builds alone, and claims it on GitHub. It starts no run. It runs on macOS
 # and Linux, and needs git and gh.
 #
-#   next.sh
+#   next.sh [clear]
+#
+# With "clear", it only sets "waits" for the claims of this machine that have no run, and claims nothing.
 #
 # It prints one line, <owner/name> TAB <number> TAB <issue|epic>, and only if the claim is complete. stderr names each
 # issue that it skips, with the reason.
 #
-# Exit codes: 0 claimed. 1 an error, a wrong config or an answer of GitHub that is not clear. 4 nothing to do. 5 the
-# limit of the day.
+# Exit codes: 0 claimed. 1 an error, a wrong config or an answer of GitHub that is not clear. With "clear", also an issue
+# with kit-working whose claim is not clear. 4 nothing to do, also after "clear". 5 the limit of the day.
 #
 # Call it only while no run of this machine is alive, and never two times at once with one state folder. It takes each
 # claim of this machine that is still open for one without a run, such as after a power cut, and sets "waits".
@@ -21,6 +23,7 @@
 #            name of a person. Each machine needs another name.
 #   starts   a line for each start: <time of the claim> TAB <owner/name> TAB <number> TAB <word of the claim>. The time
 #            is from GitHub, in UTC. The limit counts the lines of the present day in UTC.
+#   crashed  alone.sh writes it: the word of a claim, and then text that the comment for "waits" of this claim gets.
 #
 # Each comment of the kit starts with the line "<!-- agent-kit -->". The second line of a comment of this script is:
 #   <!-- agent-kit claim <machine> <word> <start label> <ID of the event that set the label> -->
@@ -55,7 +58,7 @@ die() {
   exit 1
 }
 
-[ $# -eq 0 ] || die "there are too many arguments. Usage: next.sh"
+case "$*" in '' | clear) ;; *) die "wrong arguments. Usage: next.sh [clear]" ;; esac
 
 here="$(cd "$(dirname "$0")" && pwd)"
 state="${XDG_STATE_HOME:-${HOME:-}/.local/state}/agent-kit/alone"
@@ -283,7 +286,11 @@ remove_other_labels() {
 # Usage: set_waits <number> <timeline> <word> <label> <1 if kit-working belongs to the claim, or 0>
 set_waits() {
   if ! grep -q "^waits $3$" "$2"; then
-    comment "$1" "waits $3" "**The kit stopped on this issue.** The machine \`$machine\` claimed it, but no run is left there, such as after a crash or a power cut. Work that was not pushed can still be on that machine.
+    left="
+Work that was not pushed can still be on that machine."
+    [ "$(sed -n 1p "$state/crashed" 2>/dev/null)" != "$3" ] || left="$(sed 1d "$state/crashed")"
+    comment "$1" "waits $3" "**The kit stopped on this issue.** The machine \`$machine\` claimed it, but no run is left there, such as after a crash or a power cut.
+$left
 
 To start it again, set the label \`$4\` again." || return 1
   fi
@@ -541,6 +548,7 @@ today="$(tr -d '\r' <"$tmp/viewer" | awk 'tolower($1) == "date:" {
 }')"
 [ -n "$viewer" ] && [ -n "$today" ] || die "GitHub does not say which account this is, or which day"
 
+unclear=0
 true >"$tmp/writers"
 true >"$tmp/all"
 while read -r repo <&4; do
@@ -570,6 +578,7 @@ EOF
     run_claim "$tmp/timeline" >"$tmp/claim" || exit 1
     if [ ! -s "$tmp/claim" ]; then
       say "$repo#$number: it has kit-working, but it is not clear which machine has the run. If this stays and no machine builds it, remove kit-working. Set the label $start again only if the work is not done"
+      unclear=1
       continue
     fi
     read -r _ _ owner word label <"$tmp/claim"
@@ -595,6 +604,10 @@ EOF
     echo "${time:--} $number $repo $start $epics" >>"$tmp/all"
   done 3<"$tmp/ready"
 done 4<"$tmp/repos"
+if [ "$*" = clear ]; then
+  [ $unclear -eq 0 ] || exit 1
+  exit 4
+fi
 
 count="$(grep -c "^$today" "$state/starts" || true)"
 if [ "$limit" -gt 0 ] && [ "$count" -ge "$limit" ]; then

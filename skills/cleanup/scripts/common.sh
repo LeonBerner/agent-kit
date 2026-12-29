@@ -136,6 +136,7 @@ is_alive() {
 # A "*" stands for any end of the name. The system cuts a name after 15 or 16 characters.
 shared_programs="tmux screen zellij watchman adb
   ssh-agent gpg-agent scdaemon keyboxd dirmngr gnome-keyring-d*
+  sccache distccd ollama* mutagen* pueued dbus-daemon
   colima lima* qemu* podman* conmon gvproxy vfkit krunkit hyperkit virtiofsd vbox*
   rootlesskit slirp4netns pasta rootlessport aardvark-dns
   com.docker* dockerd* docker-proxy containerd* orbstack*
@@ -183,6 +184,14 @@ program_rules='
   }
   function has_terminal(pid) {
     return tty[pid] !~ /^[?-]*$/
+  }
+  # Prints why no script may end a program, also if it works in a folder of the script. Without a reason, it is empty.
+  function never_ends(pid) {
+    if (user[pid] != user[self]) return "it runs as another user"
+    if (has_terminal(pid)) return "it has a terminal"
+    if (is_shared_daemon(pid)) return "other sessions can use it"
+    if (base(comm[pid]) == "claude" || base(first_word(args[pid])) == "claude") return "it can be another session of Claude Code"
+    return ""
   }
   # Some Linux systems give a program without a parent to the systemd of the user, and not to process 1.
   function is_init(pid) {
