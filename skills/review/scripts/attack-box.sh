@@ -42,6 +42,8 @@ fi
 # An empty config keeps the registry logins of the user out of the machine, and the machine out of their contexts.
 export DOCKER_CONFIG="$lock/docker"
 unset DOCKER_CONTEXT DOCKER_HOST
+# Colima would put the machine in this folder, where another session with the same lock does not look.
+unset LIMA_HOME
 
 # The user works with another Colima profile and its Docker, so every call must go through these two functions.
 box_colima() {
@@ -136,6 +138,8 @@ attack_image() {
 
 # Removes all that a project left in the Docker of the machine. The downloaded images and the attack image stay.
 clean_docker() {
+  # Otherwise the services and the overlay network of a swarm stay on the disk for the next project.
+  box_docker swarm leave --force >/dev/null 2>&1 || true
   clean_ids="$(box_docker ps -aq)" || return 1
   # shellcheck disable=SC2086
   [ -z "$clean_ids" ] || box_docker rm -fv $clean_ids >/dev/null || return 1
@@ -175,6 +179,9 @@ end_use() {
       say "the images take more than 20 GB, so the image disk goes too"
       end_data=--data
     fi
+  elif machine_exists; then
+    say "Docker in the machine does not answer, so the containers, volumes and images of the project can still be on" \
+      "the image disk. The next start removes them. To remove them now with all images, run 'attack-box.sh delete'"
   fi
   if ! remove_machine ${end_data:+"$end_data"}; then
     say "the machine could not be removed. Run 'attack-box.sh stop $(lock_name)' again"
@@ -402,19 +409,27 @@ run_setup() {
   say "running .kit/attack-setup.sh, for at most $((setup_seconds / 60)) minutes"
   # In the background, because the shell handles a signal at once only while it waits.
   # shellcheck disable=SC2016
+  # The output goes to files, because ssh waits for each process that still holds its streams, also after the timeout.
   in_machine sh -c '
-    cd "$HOME/project" && chmod +x .kit/attack-setup.sh && exec timeout -k 10 "$1" ./.kit/attack-setup.sh
+    cd "$HOME/project" && chmod +x .kit/attack-setup.sh || exit
+    code=0
+    timeout -k 10 "$1" ./.kit/attack-setup.sh >"$HOME/setup.out" 2>"$HOME/setup.err" </dev/null || code=$?
+    head -c "$(wc -c <"$HOME/setup.err")" "$HOME/setup.err" >&2
+    head -c "$(wc -c <"$HOME/setup.out")" "$HOME/setup.out"
+    # colima ssh turns each exit code into 1, so the reason must come from here.
+    case "$code" in
+      0) ;;
+      124 | 137) echo "attack-box: .kit/attack-setup.sh took too long" >&2 ;;
+      *) echo "attack-box: .kit/attack-setup.sh failed with exit code $code" >&2 ;;
+    esac
+    exit "$code"
   ' sh "$setup_seconds" >"$lock/setup" &
   setup_job=$!
   setup_code=0
   wait "$setup_job" || setup_code=$?
   setup_job=
   grep -vE '^(network|target|note) ' "$lock/setup" >&2 || true
-  case "$setup_code" in
-    0) ;;
-    124 | 137) die 6 "the setup took too long" ;;
-    *) die 6 "the setup failed with exit code $setup_code" ;;
-  esac
+  [ "$setup_code" = 0 ] || die 6 "the setup did not succeed"
   sed -n 's/^network //p' "$lock/setup" >"$lock/network"
   [ "$(grep -c . "$lock/network")" = 1 ] || die 6 "the setup must print one line 'network <Docker network>'"
   grep -q '^target .' "$lock/setup" || die 6 "the setup must print a line 'target <address>'"
