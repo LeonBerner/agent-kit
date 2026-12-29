@@ -4,7 +4,9 @@ Opinionated skills, subagents and working rules for coding agents, as one Claude
 
 ## Install
 
-The plugin needs only Claude Code, git and a POSIX shell.
+The plugin needs only Claude Code, git and a POSIX shell. Use Claude Code 2.1.295 or later. An older version also loads
+the kit, but it lets a command or a new file of `kit:attacker` through if the hook that checks it fails or takes too
+long.
 
 Optional: [Colima](https://github.com/abiosoft/colima) and the Docker command, for the virtual machine in which attacks
 on a change run. The machine is apart from your other Colima profiles, and needs 5 GB of available memory. The kit does
@@ -53,6 +55,22 @@ claude plugin marketplace remove agent-kit
 claude plugin marketplace add LeonBerner/agent-kit
 claude plugin install kit@agent-kit
 ```
+
+### If each command is blocked
+
+The hook `attacker-rules.sh` runs before each Bash and Write call of every session. If it fails or takes more than 30
+seconds, Claude Code blocks the call, also if the call is not from the attacker. The message names the hook:
+
+```text
+PreToolUse:Bash hook error: [sh "${CLAUDE_PLUGIN_ROOT}/hooks/attacker-rules.sh"]: failed; blocking because onFailure is "block"
+```
+
+This happens if the folder of the kit is gone. For example, an update removed the old folder while a session was open,
+or you moved the clone. Claude cannot repair this, because its commands are blocked too:
+
+1. Start a new session, or run `/reload-plugins` in the open one.
+2. If the calls are still blocked, install the plugin again in a terminal, as in [Install](#install), and repeat step 1.
+3. If that does not help, run `claude plugin disable kit@agent-kit` in a terminal, and repeat step 1.
 
 ## Uninstall
 
@@ -114,7 +132,7 @@ which has priority over the user settings.
 | `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. Without a machine, it runs nothing and lists the openings that it sees. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
 | `hooks/git-rules.sh` | Block a commit on the default branch, and make Claude fix a title that is not a Conventional Commit or a commit with a link to a Claude artifact |
-| `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question |
+| `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question. If the hook fails, [the call is blocked](#if-each-command-is-blocked) |
 
 ## Turn off a check in a project
 

@@ -201,5 +201,13 @@ call=(sh -c "$(registered Write)")
 writes allowed "$folder/try.sh"
 writes blocked "$work/project/x"
 
+# Without these fields, Claude Code lets the call through if the hook fails, and waits 600 seconds for it.
+entry="$(awk '
+  /^ *\{/ { entry = "" }
+  { entry = entry $0 }
+  /^ *\}/ { if (entry ~ /attacker-rules\.sh/) print entry; entry = "" }' "$kit/hooks/hooks.json")"
+[[ "$entry" == *'"onFailure": "block"'* ]] || wrong "expected '\"onFailure\": \"block\"' for the hook in hooks.json"
+[[ "$entry" == *'"timeout": 30'[!0-9]* ]] || wrong "expected '\"timeout\": 30' for the hook in hooks.json"
+
 [[ "$failures" == 0 ]] || exit 1
 echo "attacker-rules: ok"

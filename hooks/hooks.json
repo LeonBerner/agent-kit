@@ -26,7 +26,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/attacker-rules.sh\""
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/attacker-rules.sh\"",
+            "timeout": 30,
+            "onFailure": "block"
           }
         ]
       }
