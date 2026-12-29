@@ -73,33 +73,140 @@ read_pull() {
   esac
 }
 
+# Usage: counts <kit|user:login|other>. Says if this author can write to the repo, or is the account of the kit.
+counts() {
+  case "$1" in
+    kit) return 0 ;;
+    user:*)
+      can=0
+      can_write "${1#user:}" || can=$?
+      [ "$can" -ne 2 ] || die "GitHub does not say if the author of an issue or a comment can write to the repo"
+      return "$can"
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+# Each line of a text of somebody gets a ">" at its start, so no text can look like a line of this script.
+# shellcheck disable=SC2016
+quote='
+  def quoted($most): gsub("\r\n?"; "\n") | length as $all | (.[:$most] | split("\n")[] | "> " + .),
+    if $all > $most then "(This text is cut off here. \($all - $most) more characters are not here.)" else empty end;
+  def user: if .author.__typename? == "User" and (.author.login | test("^[A-Za-z0-9_-]+$")) then "user:" + .author.login
+    else "other" end;'
+
+# Adds an issue to given/issue.md, with the questions of the kit and the answers. Adds its epic to $epics.
+# Usage: read_issue <number> <title of the part>
+read_issue() {
+  # shellcheck disable=SC2016
+  if ! gh api graphql -f owner="${name%/*}" -f name="${name#*/}" -F number="$1" -f query='
+    query Issue($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) {
+        nameWithOwner
+        issueOrPullRequest(number: $number) { ... on Issue {
+          title body viewerDidAuthor author { login __typename } repository { nameWithOwner }
+          parent { number repository { nameWithOwner } }
+        } }
+      }
+    }' --jq "$quote"'
+    .data.repository | .nameWithOwner as $repo | .issueOrPullRequest | select(.repository.nameWithOwner == $repo)
+    | (if .viewerDidAuthor == true then "kit" else user end) + " "
+      + (if .parent == null then "-" elif .parent.repository.nameWithOwner == $repo then "\(.parent.number)" else "other" end),
+      (.title | quoted(1000)), ">", (.body // "" | quoted(30000))' \
+    >"$tmp/issue" 2>"$tmp/error" </dev/null; then
+    # The text of the pull request can name an issue that does not exist.
+    grep -q 'Could not resolve to an issue or pull request' "$tmp/error" || die "GitHub does not give issue $1"
+    # On an error, gh prints the answer of GitHub without the filter.
+    : >"$tmp/issue"
+  fi
+  if [ ! -s "$tmp/issue" ]; then
+    printf '#%s is not an issue of this repo, so it is not here.\n\n' "$1"
+    return
+  fi
+  read -r author parent <"$tmp/issue"
+  printf '# %s\n\n' "$2"
+  if counts "$author"; then
+    if [ "$author" = kit ]; then echo "The account of the kit wrote this:"; else echo "A person who can write to this repo wrote this:"; fi
+    sed 1d "$tmp/issue"
+  else
+    echo "Its author cannot write to this repo, so its text is not here."
+  fi
+  echo
+  case "$2" in
+    Epic*) ;;
+    *)
+      case "$parent" in
+        -) ;;
+        other) printf 'The epic of issue %s is in another repo, so its text is not here.\n\n' "$1" ;;
+        *) case " $issues $epics " in *" $parent "*) ;; *) epics="$epics $parent" ;; esac ;;
+      esac
+      ;;
+  esac
+  read_answers "$1"
+}
+
+# Prints the questions of the kit on an issue, and each later comment that can be an answer. shared/tracker.md and
+# alone.md say which ones can: a person who can write is the author, and it does not have the mark of the kit. One of the
+# present account counts only if that is the owner's own.
+# Usage: read_answers <number>
+read_answers() {
+  # shellcheck disable=SC2016
+  gh api graphql --paginate -f owner="${name%/*}" -f name="${name#*/}" -F number="$1" -f query='
+    query Answers($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
+      repository(owner: $owner, name: $name) {
+        issue(number: $number) {
+          comments(first: 100, after: $endCursor) {
+            nodes { viewerDidAuthor body author { login __typename } }
+            pageInfo { hasNextPage endCursor }
+          }
+        }
+      }
+    }' --jq "$quote def own_account: $own_account;"'
+    .data.repository.issue.comments.nodes[]
+    | (if .body | test("^\\s*<!-- agent-kit") then
+        if .viewerDidAuthor == true and (.body |
+          test("^<!-- agent-kit -->\r?\n(.*\n)*\\*\\*(Question [0-9]+:|For you to do:|The run has a question)"))
+        then "question" else "other" end
+      elif .viewerDidAuthor == true and (own_account | not) then "other"
+      else user end) as $who
+    | select($who != "other") | "@ " + $who, (.body | quoted(5000))' \
+    >"$tmp/comments" </dev/null || die "GitHub does not list the comments of issue $1"
+
+  awk '$1 == "@" && $2 == "question" { asked = 1 } $1 == "@" && asked && sub(/^user:/, "", $2) { print $2 }' \
+    "$tmp/comments" | sort -u >"$tmp/people"
+  echo question >"$tmp/allowed"
+  while read -r person <&3; do
+    ! counts "user:$person" || echo "user:$person" >>"$tmp/allowed"
+  done 3<"$tmp/people"
+  awk -v title="## The questions of the kit on issue $1 and the answers, the oldest first" -v most=20 '
+    NR == FNR { allowed[$1] = 1; next }
+    $1 == "@" {
+      if ($2 == "question") asked = 1
+      on = asked && ($2 in allowed)
+      if (on) part[++count] = $2 == "question" ? "The kit asked:" : "A person who can write to this repo wrote after a question:"
+      next
+    }
+    on { part[count] = part[count] "\n" $0 }
+    END {
+      if (!count) exit
+      print title "\n"
+      first = count > most ? count - most + 1 : 1
+      if (first > 1) print "(" first - 1 " older comments are not here.)\n"
+      for (i = first; i <= count; i++) print part[i] "\n"
+    }' "$tmp/allowed" "$tmp/comments"
+}
+
 # Usage: read_issues. Writes given/issue.md.
 read_issues() {
-  : >"$tmp/given/issue.md"
-  for issue in $issues; do
-    # shellcheck disable=SC2016
-    if ! gh api graphql -f owner="${name%/*}" -f name="${name#*/}" -F number="$issue" -f query='
-      query($owner: String!, $name: String!, $number: Int!) {
-        repository(owner: $owner, name: $name) {
-          nameWithOwner
-          issueOrPullRequest(number: $number) { ... on Issue { number title body repository { nameWithOwner } } }
-        }
-      }' --jq '
-      .data.repository | .nameWithOwner as $repo | .issueOrPullRequest
-      | select(.repository.nameWithOwner == $repo) | "# Issue \(.number): \(.title)", "", .body, ""' \
-      >"$tmp/issue" 2>"$tmp/error" </dev/null; then
-      # The text of the pull request can name an issue that does not exist.
-      grep -q 'Could not resolve to an issue or pull request' "$tmp/error" || die "GitHub does not give issue $issue"
-      # On an error, gh prints the answer of GitHub without the filter.
-      : >"$tmp/issue"
-    fi
-    [ -s "$tmp/issue" ] || printf '#%s is not an issue of this repo, so it is not here.\n\n' "$issue" >"$tmp/issue"
-    cat "$tmp/issue" >>"$tmp/given/issue.md"
-  done
-  [ -s "$tmp/given/issue.md" ] || echo "The pull request names no issue of this repo." >"$tmp/given/issue.md"
-  [ -z "$left_out" ] ||
-    echo "The pull request also names these issues, and their text is not here: $left_out" >>"$tmp/given/issue.md"
-  [ "$foreign" -eq 0 ] || echo "It also closes issues of other repos. Their text is not here." >>"$tmp/given/issue.md"
+  own_account="$(awk -F '\t' '$1 == "machine.account" { print ($2 == "own" ? "true" : "false") }' "$tmp/config")"
+  epics=""
+  {
+    for issue in $issues; do read_issue "$issue" "Issue $issue"; done
+    for issue in $epics; do read_issue "$issue" "Epic $issue, which an issue above belongs to"; done
+    [ -n "$issues" ] || echo "The pull request names no issue of this repo."
+    [ -z "$left_out" ] || echo "The pull request also names these issues, and their text is not here: $left_out"
+    [ "$foreign" -eq 0 ] || echo "It also closes issues of other repos. Their text is not here."
+  } >"$tmp/given/issue.md"
 }
 
 # Usage: export_tree <commit> <folder>
@@ -126,7 +233,9 @@ read_change() {
     die "GitHub does not say where the branch starts"
   case "$start" in '' | *[!0-9a-f]*) die "GitHub does not say where the branch starts" ;; esac
 
-  clean_git init --quiet --bare --template= "$tmp/git"
+  # git cannot fetch from a repo with the other format, and only a commit ID of SHA-256 has 64 digits.
+  if [ "${#head}" -eq 64 ]; then format=sha256; else format=sha1; fi
+  clean_git init --quiet --bare --template= --object-format="$format" "$tmp/git"
   # A .gitattributes of the change could hide a file from the diff, or change what git writes.
   mkdir "$tmp/git/info"
   echo '* !diff !text !eol !crlf !ident !filter !working-tree-encoding' >"$tmp/git/info/attributes"
@@ -472,6 +581,8 @@ esac
 
 here="$(cd "$(dirname "$0")" && pwd -P)"
 kit="$(cd "$here/../../.." && pwd -P)"
+# shellcheck source=skills/alone/scripts/github.sh disable=SC1091
+. "$here/github.sh"
 tab="$(printf '\t')"
 worker=""
 tmp="$(mktemp -d)"

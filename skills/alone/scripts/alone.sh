@@ -14,7 +14,7 @@
 #   4. Make a new clone, and start Claude Code with /kit:lead in it. The end of start.hours ends steps 2 to 4.
 #   5. Let review.sh review each open pull request whose branch is in the clone, also after a failure.
 #   6. Comment on the issue if the run did not, set kit-waits if something is left for the owner, and remove kit-working
-#      last.
+#      last. If the claim of the run is not the present one any more, only comment, and change no label.
 #   7. Remove what the efforts of the run left, and the clone if all work in it is pushed.
 #
 # If the script gets a signal such as TERM, it stops the build and the reviews, and goes on with step 6. If it dies in
@@ -33,8 +33,8 @@
 # set. The messages go to stderr.
 #
 # Exit codes: 0 done, also with a question, or nothing to do. 1 an error, also if the run failed and its issue has
-# kit-waits, or if status could not read a part. 2 wrong arguments. 3 the config is wrong. 6 another run has the lock, or
-# "stop" prevents runs.
+# kit-waits, if the run lost its issue, if the file of a repo is wrong, or if status could not read a part. 2 wrong
+# arguments. 3 the global config is wrong. 6 another run has the lock, or "stop" prevents runs.
 #
 # The state folder is ${XDG_STATE_HOME:-~/.local/state}/agent-kit/alone. next.sh describes its files machine and starts.
 # This script adds:
@@ -46,7 +46,7 @@
 #                 seconds since 1970> TAB <hours>. It is empty while next.sh works. After the reviews, a second line has
 #                 "unreviewed TAB <text>". The line "recovers" says that a later start cleans up after a crash
 #   crashed       the word of a run that died, and then the text about it for the comment of next.sh
-#   ended         <seconds since 1970> TAB <owner/name> TAB <number> TAB <built|waits> of the last end
+#   ended         <seconds since 1970> TAB <owner/name> TAB <number> TAB <built|waits|lost> of the last end
 #   stopped       it is there after "stop", and holds the time
 #   runs/<word>/  the clone of the run with this word in its claim, and beside it the worktrees of the run
 #   logs/<word>.jsonl and .err  what Claude Code printed, for 30 days
@@ -382,8 +382,9 @@ session_mode() {
 }
 
 # Prints what no run may do, one deny rule of Claude Code in each line: merge, push to the default branch or move it,
-# force a push, delete or archive something on GitHub, read a file with environment secrets, or start itself again. The
-# kit needs none of this in a run. The rules read only the text of a command, so this is one protection of several: they miss a
+# force a push, delete or archive something on GitHub, read a file with environment secrets, or start itself again, such
+# as with a start label. The kit needs none of this in a run: alone.md allows comments, but no change of an issue. The
+# rules read only the text of a command, so this is one protection of several: they miss a
 # usual command that does not name the default branch, such as "git push" on it, and also a command in an unusual form.
 never() {
   echo ScheduleWakeup
@@ -422,6 +423,19 @@ Bash(gh api *PUT*/contents/*)
 Bash(gh api */contents/*PUT*)
 Bash(gh api *createCommitOnBranch*)
 Bash(gh api *mutation*updateRef*)
+Bash(gh issue edit*)
+Bash(gh -* issue edit*)
+Bash(gh issue create*)
+Bash(gh -* issue create*)
+Bash(gh issue new*)
+Bash(gh -* issue new*)
+Bash(gh label edit*)
+Bash(gh -* label edit*)
+Bash(gh api *issues/*/labels)
+Bash(gh api *issues/*/labels *)
+Bash(gh api *labels[]=*)
+Bash(gh api *Labelable*)
+Bash(gh api *labelIds*)
 EOF
   # The second form is one with an option before the command, such as "git -C <worktree> push". It also matches such a
   # word in the message of "git -C <worktree> commit -m", so alone.md asks for a file with the message.
@@ -609,7 +623,7 @@ note_unpushed() {
 }
 
 # Says if the run wrote its last comment, which alone.md asks for: one with the mark and a line "Run ended:" after the
-# claim. Returns 2 if GitHub does not answer.
+# claim. The comment of another run that lost the issue does not count. Returns 2 if GitHub does not answer.
 has_last_comment() {
   # shellcheck disable=SC2016
   gh api graphql --paginate -f owner="${repo%/*}" -f name="${repo#*/}" -F number="$number" -f query='
@@ -624,6 +638,7 @@ has_last_comment() {
       }
     }' --jq ".data.repository.issue.comments.nodes[] | select(.viewerDidAuthor) | .body |
       if test(\"^<!-- agent-kit -->\\r?\\n<!-- agent-kit claim [^ ]+ $word \") then \"claim\"
+      elif test(\"^<!-- agent-kit -->\\r?\\n<!-- agent-kit lost \") then empty
       elif test(\"^<!-- agent-kit -->\") and test(\"\\nRun ended: \") then \"end\" else empty end" >"$tmp/comments" ||
     return 2
   awk '$1 == "claim" { claimed = 1 } $1 == "end" && claimed { found = 1 } END { exit !found }' "$tmp/comments"
@@ -632,6 +647,14 @@ has_last_comment() {
 # Prints the comment on the issue. In a public repo everybody can read it, so it names no path of this machine.
 write_comment() {
   echo '<!-- agent-kit -->'
+  if [ "$result" = lost ]; then
+    echo "<!-- agent-kit lost $word -->"
+    echo "**The run on the machine \`$machine\` does not have this issue any more.** The issue has another claim, or somebody removed \`kit-working\`. So this run changed no label.${why:+ $why}"
+    what_is_left
+    printf '\n%s\n' "Look at the open pull requests that name this issue, because two runs can have built the same thing. If no other machine builds it and work is left, set the label \`$label\` again."
+    ended_efforts
+    return
+  fi
   [ "$result" = built ] || echo "<!-- agent-kit waits $word -->"
   again="Then set the label \`$label\` again."
   if [ -n "$why" ]; then
@@ -687,10 +710,11 @@ settle() {
   said=0
   has_last_comment || said=$?
   [ "$said" -ne 2 ] || return 1
-  if [ "$said" -ne 0 ] || [ -n "$why" ] || [ -n "$unreviewed" ]; then
+  if [ "$result" = lost ] || [ "$said" -ne 0 ] || [ -n "$why" ] || [ -n "$unreviewed" ]; then
     write_comment >"$tmp/comment"
     gh api "repos/$repo/issues/$number/comments" -F body="@$tmp/comment" >/dev/null || return
   fi
+  [ "$result" != lost ] || return 0
   if [ "$result" = waits ]; then
     gh api "repos/$repo/issues/$number/labels" -f "labels[]=kit-waits" >/dev/null || return
   fi
@@ -925,13 +949,30 @@ run() {
   trap '' HUP INT TERM
   signal=""
   if [ "$outcome" = built ] && [ -z "$unreviewed" ]; then result=built; else result=waits; fi
+  # A run can end before GitHub shows its claim.
+  shown="$(($(date +%s) + $(claim_needs "")))"
+  while :; do
+    code=0
+    limited "$(($(date +%s) + 300))" sh "$here/next.sh" holds "$repo" "$number" "$word" || code=$?
+    [ "$code" -eq 1 ] && [ "$(date +%s)" -lt "$shown" ] || break
+    sleep 3
+  done
+  case "$code" in
+    0) ;;
+    4) result=lost ;;
+    *) die 1 "$repo#$number: GitHub does not say if this run still has the issue, so its labels stay. If it does, the next start sets kit-waits. The clone stays in $run" ;;
+  esac
   limited "$(($(date +%s) + 300))" settle ||
     die 1 "$repo#$number: GitHub did not take the state. The next start sets kit-waits. The clone stays in $run"
   forget run
   printf '%s\t%s\t%s\t%s\n' "$(date +%s)" "$repo" "$number" "$result" | save ended
-  printf '%s\t%s\t%s\n' "$repo" "$number" "$result"
+  if [ "$result" = lost ]; then
+    say "$repo#$number: this run does not have the issue any more, so it changed no label"
+  else
+    printf '%s\t%s\t%s\n' "$repo" "$number" "$result"
+  fi
   clear_run
-  [ "$outcome" != failed ] || exit 1
+  [ "$outcome" != failed ] && [ "$result" != lost ] || exit 1
   exit 0
 }
 

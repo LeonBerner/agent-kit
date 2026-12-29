@@ -222,7 +222,7 @@ run() {
   [[ -n "${NO_NAME:-}" || -e "$folder/$machine/agent-kit/alone/machine" ]] || echo "$machine" >"$folder/$machine/agent-kit/alone/machine"
   code=0
   env "$@" MACHINE="$machine" XDG_STATE_HOME="$folder/$machine" PATH="$folder/bin:$PATH" \
-    sh skills/alone/scripts/next.sh ${CLEAR:+clear} >"$folder/$machine.out" 2>"$folder/$machine.err" || code=$?
+    bash -c 'exec sh skills/alone/scripts/next.sh ${CLEAR:+clear} ${ARGUMENTS:-}' >"$folder/$machine.out" 2>"$folder/$machine.err" || code=$?
 }
 
 # claims <machine> <number> [<issue|epic>]
@@ -567,6 +567,51 @@ echo "echo kit-working >'$HUB/2/labels'" >"$HUB/late"
 starts_nothing m1 4 "works on o/r#2"
 marks 1 claim 0
 has 1 kit-ready
+
+# holds <machine> <exit code>: if the first claim of this machine still has issue 1
+holds() {
+  run "$1" ARGUMENTS="holds o/r 1 $(sed -n '1s/.*\t//p' "$folder/$1/agent-kit/alone/starts")"
+  [[ "$code" == "$2" ]] || fail "holds of $1 has exit code $code, not $2"
+}
+
+start "the end of a run that still has its issue"
+issue 1; label 1
+claims m1 1
+cp -R "$HUB/1" "$folder/before"
+holds m1 0
+diff -r "$HUB/1" "$folder/before" >&2 || fail "holds changed the issue"
+rm -r "$folder/before"
+
+start "the end of a run that lost its issue"
+issue 1; label 1
+claims m1 1
+ends 1
+holds m1 4
+label 1
+holds m1 4
+claims m2 1
+holds m1 4
+holds m2 0
+ends 1
+holds m2 4
+
+start "the end of a run, and GitHub gives no clear answer"
+issue 1; label 1
+claims m1 1
+cp "$HUB/1/timeline" "$folder/timeline"
+sed -i.bak '/^on kit-working/d' "$HUB/1/timeline"
+holds m1 1
+# An old answer has neither the label nor its event, and an older one also has no claim.
+: >"$HUB/1/labels"
+holds m1 1
+sed -i.bak '/^claim/d' "$HUB/1/timeline"
+echo 'off kit-working E0 2026-12-29T00:00:00Z' >>"$HUB/1/timeline"
+holds m1 1
+mv "$folder/timeline" "$HUB/1/timeline"
+for ((n = 1; n <= 2; n++)); do
+  rm "$HUB/calls"
+  FAIL="$n" holds m1 1
+done
 
 # The number of calls and of writes comes from a full claim, so that a new step is part of the test.
 start "all calls"

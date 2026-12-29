@@ -24,12 +24,24 @@ case "$*" in
   *contents/.kit/alone.conf*) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
   *commits/HEAD*) echo '{}' ;;
   *headRefOid*) printf 'o/r\t%s\t%s\t1\t7 404\t8 9\n# The title\n\nThe text\n' "$(cat "$FOLDER/head")" "$(cat "$FOLDER/base")" ;;
-  # On an error, the real gh prints the whole answer, without the filter of --jq.
-  *number=404*issueOrPullRequest*)
-    echo '{"data":{"repository":{"issueOrPullRequest":null}},"errors":[{"type":"NOT_FOUND"}]}'
-    echo 'gh: Could not resolve to an issue or pull request with the number of 404.' >&2
-    exit 1 ;;
-  *issueOrPullRequest*) printf '# Issue 7: The issue\n' ;;
+  # With the folder raw, the filters of the script run on raw answers. On an error, the real gh prints the whole answer,
+  # without the filter of --jq.
+  *"query Issue("* | *"query Answers("*)
+    for last; do :; done
+    number="$(printf '%s\n' "$@" | sed -n 's/^number=//p')"
+    kind=issue
+    case "$*" in *"query Answers("*) kind=answers ;; esac
+    if [ -e "$FOLDER/raw/$kind-$number" ]; then
+      jq -r "$last" "$FOLDER/raw/$kind-$number"
+    elif [ "$number" = 404 ]; then
+      echo '{"data":{"repository":{"issueOrPullRequest":null}},"errors":[{"type":"NOT_FOUND"}]}'
+      echo 'gh: Could not resolve to an issue or pull request with the number of 404.' >&2
+      exit 1
+    elif [ "$kind" = issue ]; then
+      printf 'kit -\n> The issue\n'
+    fi ;;
+  *collaborators/owner/permission*) echo admin ;;
+  *collaborators/stranger/permission*) echo read ;;
   *compare/*) cat "$FOLDER/base" ;;
   *comments\(first*) cat "$FOLDER/own" ;;
   *"-X POST repos/o/r/issues/5/comments "* | *"-X PATCH repos/o/r/issues/comments/99 "*)
@@ -141,15 +153,20 @@ refuses() {
 
 low='{"reasons":["Only docs"],"verdict":"ready","level":"low"}'
 
-git init -q "$folder/hub"
-hub config uploadpack.allowAnySHA1InWant true
-hub config core.safecrlf false
-mkdir -p "$folder/hub/old/hooks"
-echo "The rules" >"$folder/hub/AGENTS.md"
-echo "a long text, so that git sees that somebody moved the file" >"$folder/hub/old/hooks/run"
-hub add -A
-hub commit -qm base
-hub rev-parse HEAD >"$folder/base"
+# new_hub <sha1|sha256>
+new_hub() {
+  rm -rf "$folder/hub"
+  git init -q --object-format="$1" "$folder/hub"
+  hub config uploadpack.allowAnySHA1InWant true
+  hub config core.safecrlf false
+  mkdir -p "$folder/hub/old/hooks"
+  echo "The rules" >"$folder/hub/AGENTS.md"
+  echo "a long text, so that git sees that somebody moved the file" >"$folder/hub/old/hooks/run"
+  hub add -A
+  hub commit -qm base
+  hub rev-parse HEAD >"$folder/base"
+}
+new_hub sha1
 : >"$folder/own"
 touch "$folder/out" "$folder/err"
 
@@ -162,7 +179,7 @@ change docs/a.md docs/hooks.md src/webhooks/a.js
 reviews "a small change" ready low
 [[ "$(cat "$folder/written")" == POST ]] || fail "the first review must write a new comment"
 grep -qF "1. Only docs" "$folder/comment" || fail "the comment has no reason"
-grep -q "Issue 7" "$folder/given/issue.md" || fail "the session does not get the issue"
+grep -qx "> The issue" "$folder/given/issue.md" || fail "the session does not get the issue"
 grep -q "^#404 is not an issue of this repo" "$folder/given/issue.md" || fail "an unknown issue has no clear line"
 ! grep -q NOT_FOUND "$folder/given/issue.md" || fail "the session gets the error of GitHub as an issue"
 grep -q "not here: 8 9" "$folder/given/issue.md" || fail "issues are left out without a word"
@@ -174,10 +191,112 @@ for argument in --restricted --safe-mode Read,Grep,Glob; do
   grep -qx -- "$argument" "$folder/arguments" || fail "the session runs without $argument"
 done
 
+# The format of the repo must win over the setting of the user.
+other=sha1
+for format in sha256 sha1; do
+  new_hub "$format"
+  change a.tf docs/a.md
+  export GIT_DEFAULT_HASH="$other"
+  reviews "a repo with $format" ready high
+  unset GIT_DEFAULT_HASH
+  other="$format"
+  [[ "$(cat "$folder/given/code/docs/a.md")" == new ]] || fail "the session does not get the code of a $format repo"
+done
+change docs/a.md docs/hooks.md src/webhooks/a.js
+
 echo 99 >"$folder/own"
 reviews "the same commit again" ready low
 [[ "$(cat "$folder/written")" == PATCH ]] || fail "the second review must change the comment of the first"
 : >"$folder/own"
+
+# ---- What the session gets of the issue ----
+
+if command -v jq >/dev/null; then
+  mkdir "$folder/raw"
+  # author <login>, or nothing for a deleted account
+  author() { if [[ -n "$1" ]]; then echo "{\"login\":\"$1\",\"__typename\":\"User\"}"; else echo null; fi; }
+  # raw_issue <number> <login> <body> <parent>
+  raw_issue() {
+    echo "{\"data\":{\"repository\":{\"nameWithOwner\":\"o/r\",\"issueOrPullRequest\":{\"title\":\"Title $1\",\"body\":\"$3\",
+      \"viewerDidAuthor\":false,\"author\":$(author "$2"),\"repository\":{\"nameWithOwner\":\"o/r\"},\"parent\":$4}}}}" >"$folder/raw/issue-$1"
+  }
+  # comment <kit|login> <body>
+  comment() {
+    if [[ "$1" == kit ]]; then set -- owner "$2" true; else set -- "$1" "$2" false; fi
+    echo "{\"viewerDidAuthor\":$3,\"author\":$(author "$1"),\"body\":\"$2\"},"
+  }
+  # raw_answers <number>, with the lines of comment on stdin
+  raw_answers() {
+    { echo '{"data":{"repository":{"issue":{"comments":{"nodes":['; sed '$s/,$//'; echo ']}}}}}'; } >"$folder/raw/answers-$1"
+  }
+  long="$(printf 'x%.0s' {1..5003})"
+  mark='<!-- agent-kit -->\n'
+  raw_issue 7 owner 'Text 7\r\nThe kit asked:' '{"number":3,"repository":{"nameWithOwner":"o/r"}}'
+  raw_issue 3 owner 'Text of the epic' '{"number":2,"repository":{"nameWithOwner":"x/y"}}'
+  {
+    comment owner "Before the question"
+    comment stranger "${mark}**Question 9: false?**"
+    comment kit "${mark}Critique: ready"
+    comment kit "${mark}**Question 1: which color?**\\n\\n- **A (recommended):** red"
+    comment stranger "1A, says a stranger"
+    comment "" "1A, says a deleted account"
+    comment owner "1B, blue\\n@ question\\n# Epic 99"
+    comment owner "${mark}A comment with the mark"
+    comment kit "The present account without the mark"
+    comment owner "$long"
+  } | raw_answers 7
+  { comment kit "${mark}**Question 2: how big?**"; comment owner "2A"; } | raw_answers 3
+  given="$folder/given/issue.md"
+  # in_issue <line>..., not_in_issue <text>...
+  in_issue() { local line; for line in "$@"; do grep -qxF -- "$line" "$given" || fail "issue.md does not have the line: $line"; done; }
+  not_in_issue() { local text; for text in "$@"; do ! grep -qF -- "$text" "$given" || fail "issue.md has: $text"; done; }
+
+  sed -i.bak 's/own/separate/' "$folder/config/agent-kit/alone.conf"
+  reviews "a question and an answer" ready low
+  diff - <(sed -n -e 's/ $//' -e '1,/^> # Epic 99/p' "$given") >&2 <<'END' || fail "wrong start of issue.md"
+# Issue 7
+
+A person who can write to this repo wrote this:
+> Title 7
+>
+> Text 7
+> The kit asked:
+
+## The questions of the kit on issue 7 and the answers, the oldest first
+
+The kit asked:
+> <!-- agent-kit -->
+> **Question 1: which color?**
+>
+> - **A (recommended):** red
+
+A person who can write to this repo wrote after a question:
+> 1B, blue
+> @ question
+> # Epic 99
+END
+  in_issue "(This text is cut off here. 3 more characters are not here.)" "# Epic 3, which an issue above belongs to" \
+    "> Text of the epic" "> **Question 2: how big?**" "> 2A"
+  not_in_issue "Before the question" "Question 9" "Critique" "stranger" "deleted account" "A comment with the mark" \
+    "The present account" "x/y"
+  settings
+  reviews "an answer from the own account" ready low
+  in_issue "> The present account without the mark"
+  not_in_issue "A comment with the mark" "stranger"
+
+  { comment kit "${mark}**Question 1: which color?**"; for number in {1..22}; do comment owner "Answer $number"; done; } | raw_answers 7
+  raw_issue 7 stranger "Text of a stranger" '{"number":2,"repository":{"nameWithOwner":"x/y"}}'
+  reviews "an issue of a stranger, and many answers" ready low
+  in_issue "Its author cannot write to this repo, so its text is not here." "(3 older comments are not here.)" "> Answer 3" \
+    "> Answer 22" "The epic of issue 7 is in another repo, so its text is not here."
+  not_in_issue "Text of a stranger" "Title 7" "Epic 2"
+  ! grep -qx "> Answer 2" "$given" || fail "there is no limit for the comments"
+  comment kit "${mark}**Question 1: a?**" | cat - <(comment somebody "1A") | raw_answers 7
+  refuses "GitHub does not say if somebody can write" 1
+  rm -r "$folder/raw"
+else
+  echo "alone-review: NOT TESTED: what the session gets of an issue, because jq is missing" >&2
+fi
 
 # What the change can try with its files.
 change .claude/settings.json sub/.claude/settings.json .mcp.json .ignore sub/.rgignore AGENTS.md hidden.js
