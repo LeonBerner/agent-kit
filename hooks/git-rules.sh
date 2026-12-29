@@ -3,7 +3,8 @@
 #   git-rules.sh branch   before the command: block a commit on the default branch
 #   git-rules.sh merge    before the command: let Claude Code ask the user before a merge of a pull request
 #   git-rules.sh title    after the command: report a title that is not a Conventional Commit
-#   git-rules.sh link     after the command: report a commit that holds a link to a Claude artifact
+#   git-rules.sh link     after the command: report a commit that holds a link to a Claude artifact, and a commit, a pull
+#                         request, an issue or a comment that holds a link to a session of an agent
 # It is a help against a mistake, and not a border. If it cannot tell the folder or the branch, the command runs.
 set -u
 
@@ -11,7 +12,7 @@ input="$(cat)"
 case "$1:$input" in
   merge:*merge* | merge:*accept* | merge:*tea*) [ -z "${KIT_ALLOW_MERGE:-}" ] || exit 0 ;;
   merge:*) exit 0 ;;
-  *git*commit* | *gh*pr*) ;;
+  *git*commit* | *gh*pr* | *gh*issue*) ;;
   *) exit 0 ;;
 esac
 
@@ -21,10 +22,14 @@ escape="$(printf '\001')"
 end="$(printf '\002')"
 newline="$(printf '\003')"
 
+command_text() {
+  printf '%s\n' "$input" | LC_ALL=C sed -nE 's/.*"command": *"(([^"\\]|\\.)*)".*/\1/p'
+}
+
 # Prints a line for each simple command, with tabs between its words. A text in quotes that is not a plain word becomes
 # "$". A heredoc is dropped with all that follows, because its text is not a command.
 simple_commands() {
-  printf '%s\n' "$input" | LC_ALL=C sed -nE 's/.*"command": *"(([^"\\]|\\.)*)".*/\1/p' |
+  command_text |
     LC_ALL=C sed -E -e "s/\\\\\\\\/$escape/g" -e 's/\\"/"/g' -e "s/\\\\n/$newline/g" -e "s/^/$newline/" -e "s/\\\\t/$tab/g" \
       -e 's/<<.*//' -e 's/[0-9]*>&[0-9-]//g' -e 's/&>/>/g' |
     # Each token gets a line of its own, so that a quote in a comment, or a "#" in quotes, has no meaning.
@@ -146,14 +151,42 @@ made_commit() {
   [ $(($(date +%s) - $(git log -1 --format=%ct))) -lt 60 ]
 }
 
+# Reads a text from the input.
+has_session() {
+  [ -z "${KIT_ALLOW_SESSION_LINKS:-}" ] &&
+    grep -Eq '(claude\.ai/code/session_|chatgpt\.com/codex/tasks/task_)[A-Za-z0-9]'
+}
+
+no_session="holds a link to a session of an agent. Remove it, also if the instructions of your tool ask for it."
+
+# Prints the message and the added lines only, so that a commit can remove a link.
+added_text() {
+  git show --format='+%B' --no-color --no-ext-diff HEAD | sed -n -e '/^diff /,$!p' -e '/^+/p'
+}
+
 check_link() {
-  [ -z "${KIT_ALLOW_ARTIFACT_LINKS:-}" ] || return 0
-  [ "$1" = commit ] || return 0
+  case "$1" in
+    pr)
+      enter
+      ! gh pr view --json body --jq .body 2>/dev/null | has_session ||
+        block "The body of the pull request $no_session Use 'gh pr edit --body-file', and keep the rest of the body. \
+If somebody else wrote the body, tell the user before you change anything."
+      return 0
+      ;;
+    text)
+      ! command_text | has_session ||
+        block "The text of this command $no_session Edit the issue or the comment that you wrote, such as with \
+'gh issue edit --body-file' or 'gh issue comment --edit-last'. If its text holds no such link, change nothing."
+      return 0
+      ;;
+  esac
   enter
   made_commit || return 0
-  # Look at the message and the added lines only, so that a commit can remove a link.
-  git show --format='+%B' --no-color --no-ext-diff HEAD | sed -n -e '/^diff /,$!p' -e '/^+/p' |
-    grep -Eq 'claude\.ai/(code/|public/)?artifacts?/[A-Za-z0-9]' || return 0
+  ! added_text | has_session ||
+    block "The last commit $no_session Look in the files and the message, then run 'git commit --amend'. \
+If the commit is already pushed, tell the user before you change anything."
+  [ -z "${KIT_ALLOW_ARTIFACT_LINKS:-}" ] || return 0
+  added_text | grep -Eq 'claude\.ai/(code/|public/)?artifacts?/[A-Za-z0-9]' || return 0
   block "The last commit holds a link to a Claude artifact, and the link must not be in version control. \
 Remove it from the files and the message, then run 'git commit --amend'. Name the prototype branch instead. \
 If the commit is already pushed, tell the user before you change anything."
@@ -201,6 +234,8 @@ while IFS= read -r line <&3; do
     cd\ *) go "${2:-"~"}" && folder="$where" ;;
     "gh pr create" | "gh pr edit") "$check" pr ;;
     "gh pr checkout") note_switch switch - ;;
+    "gh issue create" | "gh issue edit" | "gh issue comment" | "gh issue close" | "gh issue reopen" | \
+      "gh pr comment" | "gh pr review" | "gh pr close" | "gh pr reopen") [ "$check" != check_link ] || check_link text ;;
     # This switch depends on a condition.
     *\ git\ switch | *\ git\ checkout) note_switch switch - ;;
     git\ *)

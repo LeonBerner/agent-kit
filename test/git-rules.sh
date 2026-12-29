@@ -5,7 +5,7 @@ set -euo pipefail
 hook="$(cd "$(dirname "$0")/.." && pwd)/hooks/git-rules.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-unset KIT_ANY_TITLE KIT_ALLOW_DEFAULT_BRANCH KIT_ALLOW_ARTIFACT_LINKS KIT_ALLOW_MERGE
+unset KIT_ANY_TITLE KIT_ALLOW_DEFAULT_BRANCH KIT_ALLOW_ARTIFACT_LINKS KIT_ALLOW_SESSION_LINKS KIT_ALLOW_MERGE
 export GIT_CONFIG_GLOBAL=/dev/null GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com
 export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 failures=0
@@ -167,6 +167,7 @@ git commit -q -m "docs: add notes"
 expect 2 link "git add -A && git commit -m x"
 expect 0 link "git status"
 KIT_ALLOW_ARTIFACT_LINKS=1 expect 0 link "git commit -m x"
+KIT_ALLOW_SESSION_LINKS=1 expect 2 link "git commit -m x"
 echo "See the branch prototype/notes" >notes.md
 git commit -q -a -m "docs: remove the link"
 expect 0 link "git commit -m x"
@@ -175,13 +176,48 @@ expect 2 link "git commit -m x"
 git commit -q --allow-empty -m "docs: explain claude.ai artifacts"
 expect 0 link "git commit -m x"
 
+session="https://claude.ai/code/""session_Example"
+codex="https://chatgpt.com/codex/tasks/""task_Example"
+for url in "$session" "$codex"; do
+  git commit -q --allow-empty -m "docs: add more" -m "Claude-Session: $url"
+  expect 2 link "git commit -m x"
+  KIT_ALLOW_SESSION_LINKS=1 expect 0 link "git commit -m x"
+  KIT_ALLOW_ARTIFACT_LINKS=1 expect 2 link "git commit -m x"
+done
+GIT_COMMITTER_DATE="2020-01-01T00:00:00Z" git commit -q --allow-empty -m "docs: an old commit" -m "$session"
+expect 0 link "git commit -m x"
+allowed="Generated with [Claude Code](https://claude.com/claude-code)
+See https://claude.ai/code, https://claude.ai/code/routines and https://code.claude.com/docs/en/sessions
+Co-Authored-By: Claude <noreply@anthropic.com>"
+git commit -q --allow-empty -m "docs: add more" -m "$allowed"
+expect 0 link "git commit -m x"
+
 mkdir "$work/bin"
-printf '#!/bin/sh\necho "$FAKE_TITLE"\n' >"$work/bin/gh"
+printf '#!/bin/sh\ncase "$*" in *body*) echo "${FAKE_BODY:-}" ;; *) echo "${FAKE_TITLE:-}" ;; esac\n' >"$work/bin/gh"
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH"
 FAKE_TITLE="Add a thing" expect 2 title "gh pr create --title x"
 FAKE_TITLE="feat: add a thing" expect 0 title "gh pr create --title x"
 FAKE_TITLE="" expect 0 title "gh pr create --title x"
+
+for command in "gh pr create --title x" "git push && gh pr edit --body-file body.md"; do
+  FAKE_BODY="Adds a thing. $session" expect 2 link "$command"
+  FAKE_BODY="Adds a thing. $session" KIT_ALLOW_SESSION_LINKS=1 expect 0 link "$command"
+  FAKE_BODY="$allowed" expect 0 link "$command"
+  FAKE_BODY="" expect 0 link "$command"
+done
+FAKE_BODY="$session" expect 0 link "gh pr view"
+# An issue or a comment: only the text of the command counts.
+for command in "gh issue create --title x --body" "gh issue comment 1 --body" "gh issue edit 1 --body" \
+  "gh issue close 1 --comment" "gh pr comment 1 --body" "gh pr review 1 --comment --body"; do
+  expect 2 link "$command 'Done. $session'"
+  expect 2 link "$command \\\"\$(cat <<'E'\nDone.\n\n$session\nE\n)\\\""
+  KIT_ALLOW_SESSION_LINKS=1 expect 0 link "$command 'Done. $session'"
+  expect 0 link "$command 'See https://claude.ai/code'"
+  expect 0 title "$command 'Done. $session'"
+done
+expect 0 link "gh issue list --search '$session'"
+expect 0 link "echo '$session'; gh issue view 1"
 
 git update-ref refs/remotes/origin/work HEAD
 git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/work

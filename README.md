@@ -122,6 +122,19 @@ This turns off the `Co-Authored-By` trailer, the pull request text and the sessi
 Code 2.1.281 or later. If a project wants attribution, set `attribution` in its `.claude/settings.json`,
 which has priority over the user settings.
 
+To keep the rest and turn off only the link to the session, use this instead:
+
+```json
+{
+  "attribution": {
+    "sessionUrl": false
+  }
+}
+```
+
+Claude Code asks for that link only in a cloud session or with Remote Control. The kit also tells Claude to leave it out,
+and [a hook](#turn-off-a-check-in-a-project) checks this.
+
 ### Let agents write in the folder of an effort
 
 `/kit:lead` makes a temporary folder for each effort, `kit-<name>-<random>`, and its agents write there. In a permission
@@ -193,7 +206,7 @@ that `acceptEdits` runs these commands there, so another version can differ. The
 | `kit:reviewer` | The agent that `/kit:review` and `/kit:lead` start, with read-only tools and a fresh context |
 | `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
-| `hooks/git-rules.sh` | Block a commit on the default branch, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit, [unless you use another format](#use-another-style), or a commit with a link to a Claude artifact |
+| `hooks/git-rules.sh` | Block a commit on the default branch, ask you before Claude merges a pull request, and make Claude fix a title that is not a Conventional Commit, [unless you use another format](#use-another-style), or a commit with a link to a Claude artifact. It also makes Claude remove a link to a session of Claude Code or Codex from a commit, the body of a pull request, an issue or a comment |
 | `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question. If the hook fails, [the call is blocked](#if-each-command-is-blocked) |
 
 ## Use another style
@@ -225,12 +238,18 @@ Add the variable to `.claude/settings.json` in the project, then start a new ses
     "KIT_ANY_TITLE": "1",
     "KIT_ALLOW_DEFAULT_BRANCH": "1",
     "KIT_ALLOW_MERGE": "1",
-    "KIT_ALLOW_ARTIFACT_LINKS": "1"
+    "KIT_ALLOW_ARTIFACT_LINKS": "1",
+    "KIT_ALLOW_SESSION_LINKS": "1"
   }
 }
 ```
 
 The checks cover only the commands that Claude runs. The title check runs after the commit.
+
+`KIT_ALLOW_SESSION_LINKS` allows links to a session. Without it, the check runs after the command, so the link can be
+public for a moment. It reads the last commit, and the body of the pull request of the present branch. For an issue or a
+comment, it reads only the text of the `gh` command. So it does not see a link in a file for `--body-file`, or one that
+goes through `gh api`, an MCP tool or the tool of another git host.
 
 The check for the default branch is a help against a mistake, and not a border. For example, it does not see a commit in
 a folder from a variable, such as `cd "$DIR"`, a commit after a heredoc or in an `if`, a commit that a script makes, or

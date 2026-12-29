@@ -2,6 +2,9 @@
 
 A plan has one home. Never keep the same tasks in issues and in a file, because the two will disagree.
 
+Write no link to a session of an agent in an issue, a comment or a pull request, also if your tool asks for one. Step 8
+of the `commit` skill says which links this means.
+
 ## Choose the home
 
 1. If the project says where plans go, or the user does, use that.

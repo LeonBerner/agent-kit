@@ -264,3 +264,5 @@ Then list the findings, with the worst first:
 
 End with one line for each of the six areas: what you checked, or why it does not apply. Then say what you
 did not check. Do not add praise or a summary of the change.
+
+If the user wants the report as a comment, put no link to a session in it, as step 8 of the `commit` skill says.
