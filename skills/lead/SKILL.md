@@ -82,8 +82,9 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
   and record it in the `AGENTS.md` of the project.
 - In all other cases, propose the script to the user together with the other questions. Say what it starts, and which test
   users it prints. The section "The script of the project" in the `review` skill says what it must do.
-  - After a yes, make it a small task before the others, and add it to the plan. Give the `implementer` that section and
-    the section "Attack in the machine", word for word. It runs `start` and then `stop` once, to show that the script works.
+  - After a yes, add it to the plan as a small task before the others. Each task that needs an attacker depends on it. Give
+    the `implementer` that section and the section "Attack in the machine", word for word. It runs `start` and then `stop`
+    once, to show that the script works. At code 4 it stops and reports. It never runs `stop` with a name that is not its own.
   - After a no, record that in the `AGENTS.md` of the project, so that no session asks again.
 
 ## For each task
@@ -112,13 +113,13 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
    optional, but record the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
    Start a new `reviewer` for the fix only if the fix changes a "read closely" area, or changes behavior beyond the
    finding, or if the implementer rejected a blocker. Give it the full diff, the diff between the two snapshots, and each
-   earlier finding with the answer of the implementer.
+   earlier finding with the answer of the implementer. If the mode is not `off`, give it the sentence about "To prove" too.
    If the verdict is "Cannot judge", get what is missing and review again. This is not a round of fixes.
 7. **Finish.** When no blocker is open, an attacker that the change needs has run, and the checks pass, set the status in a markdown plan to done, and commit with the `commit` skill.
    The tests of a test writer go in the same pull request as the code. If the user allowed it, push and open a pull request
    with the "Review" steps for a person. Link the issue. Do not merge it if "What the attacker found" says that it waits.
-8. **Record.** Check that the home of the plan shows the new status, as `shared/tracker.md` says. The next session starts
-   from it. With issues, the pull request closes the issue when it merges, and you do not close it by hand. This works only if the
+8. **Record.** Check that the home of the plan shows the new status, as `shared/tracker.md` says. If the merge waits
+   for a person, record that there too. The next session starts from it. With issues, the pull request closes the issue when it merges, and you do not close it by hand. This works only if the
    pull request targets the default branch. If it targets the branch of another task, say in it that the target must
    change to the default branch after that task merges.
 
@@ -179,12 +180,15 @@ In the mode `attack`, the pull request also waits for a person in these cases, w
 
 - No attack could run, or the attacker ended without a report.
 - A line of the reviewer under "To prove" is "not proven" or "not run", or has no result.
+- The same attack could not run again after the fix, or its normal way did not work.
 
 An idea of the attacker itself that is "not proven" goes in the report, and nothing waits for it.
 
-If the pull request waits, do not merge it, also if the user allowed merges. Name the open points in it. In a public
-repository, the pull request and the issue say only that security points are open, and the user gets the list in your
-report.
+If the pull request waits, do not merge it, also if the user allowed merges. Name the open points in it.
+
+In a public repository, everything that others can read says only that security points are open, also if the task stops.
+This includes the pull request, the issue and its comments, the plan file and the commit message. The user gets the list
+in your report.
 
 If a later review of the task adds a line under "To prove", start a new attacker for that line.
 
@@ -229,7 +233,8 @@ you say that it is done:
 
 1. Put the branches together, and run all checks on the result.
 2. If there was more than one task, start a new `reviewer` for the whole diff against all requirements. It looks for what no single task shows, such
-   as a requirement that fell between two tasks. Start an attacker here only if this review adds a line under "To prove".
+   as a requirement that fell between two tasks. If the mode is not `off`, give it the
+   sentence about "To prove" too. Start an attacker here only if this review adds a line there.
 3. Use the whole result once as its user, from the first step to the last. Note each step that is awkward, surprising or
    does not fit the rest of the product.
 4. If you or the reviewer found something, make a branch for the fix from the combined result. If test writers worked on

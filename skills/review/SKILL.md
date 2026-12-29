@@ -66,7 +66,7 @@ This section is only for the mode `attack`. The script is `"${CLAUDE_PLUGIN_ROOT
 1. Choose a name for this use that no other task has, such as `shop-issue-12`. It starts with a letter or a digit, and
    holds only letters, digits, `.`, `_` and `-`. A branch name with `/` does not work.
 2. Get the tree of the final code, with uncommitted work and new files. This command leaves the index of the user as it
-   is: `GIT_INDEX_FILE="$(mktemp -d)/index" sh -c 'git add -A && git write-tree'`
+   is: `GIT_INDEX_FILE="$(mktemp -d)/index" sh -c 'git read-tree HEAD && git add -A && git write-tree'`
 3. Run `sh <script> start <name> <repo> <tree>` in the background, because it can take minutes. Wait until it ends, and
    read its exit code:
 
