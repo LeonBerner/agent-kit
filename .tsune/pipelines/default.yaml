@@ -1,0 +1,7 @@
+# These steps take the place of the step `implement` in a Tsune job on this repo.
+# The skill commit-messages is in .tsune/skills/. The others are copies of skills/ in the ~/.tsune of the person who runs
+# the job, so a job fails without them.
+steps:
+  - name: develop
+    agent: developer
+    skills: [implement, tests, writing, commit, commit-messages]
