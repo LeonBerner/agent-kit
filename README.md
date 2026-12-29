@@ -101,6 +101,8 @@ which has priority over the user settings.
 | `skills/review/scripts/attack-box.sh` | Run attack scripts against a project in a virtual machine without a network to the outside. The project starts with its own script, `.kit/attack-setup.sh`. The machine goes away after use, and only a disk with the downloaded images stays. `attack-box.sh delete` removes the disk |
 | `skills/cleanup/scripts/effort.sh` | `/kit:lead` runs it to note what an effort makes on the machine, and to remove it at the end: programs, things in Docker, worktrees and a temporary folder. All that can hold work stays, and the report names it. It also says how much each shared cache grew |
 | `skills/cleanup/scripts/caches.sh` | Show the size of the shared caches of Go, Docker builds, npm, pnpm, Gradle, Maven and Kotlin/Native, with the command that cleans each one and what that command deletes. It deletes nothing itself |
+| `skills/cleanup/scripts/find.sh` | List what earlier work left on the machine: worktrees, efforts, temporary folders of sessions, programs, things in Docker and shared caches. Each one has its size, its age, what gets lost and the command that removes it. It only reads |
+| `skills/cleanup/scripts/remove.sh` | Remove one thing from that list, if it did not change since then. For a Docker volume, it only checks that the volume is the same one and that no container uses it. `find.sh` prints the whole command |
 | `/kit:commit` | Branch, commit and title a pull request |
 | `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
 | `kit:critic` | Look for gaps, wrong facts and work that makes no sense in a plan, before anybody builds it. It cannot change files |
