@@ -44,8 +44,8 @@ only change, keep its style, and report the difference.
    simpler for its callers.
 5. If the current structure makes the change hard, refactor first. Keep the behavior the same, and keep
    the tests green. Do not mix a refactoring and a change of behavior in one commit.
-6. Build a thin slice that works from end to end, then widen it. For each behavior, write a test and see
-   it fail before you make it pass.
+6. Build a thin slice that works from end to end, then widen it. For each behavior that matters, write a
+   test and see it fail before you make it pass.
 7. Run the project's checks. Then use the feature in the way that its user will.
 8. Read your diff once with fresh eyes. Remove what the goal does not need.
 
@@ -102,10 +102,7 @@ Use this part if the change stores data, or crosses a process or a network.
 
 ## Tests
 
-- Test the core through its public functions, with no mocks. Test an adapter against the real thing, such
-  as a real database.
-- Test behavior, not structure. A refactoring should not break a test.
-- For a bug, first write a test that shows it.
+Follow the `tests` skill when you add or change a test.
 
 ## Where the books disagree
 

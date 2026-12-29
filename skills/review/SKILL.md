@@ -78,7 +78,8 @@ Then write the report without the line for each area.
 
 **Principles**
 
-- Check the change against the `implement` skill, and against the project's own rules first.
+- Check the change against the project's own rules first, then against the `implement` skill. Check its tests against
+  the `tests` skill.
 - Look for a business rule in an adapter, a dependency that points out of the core, two owners of one fact,
   a shallow wrapper, and a design that is too heavy for the problem.
 - Name the harm. A broken principle with no harm is not a finding.
