@@ -100,8 +100,8 @@ kept() {
 working_folders() {
   if [ -d /proc/self/cwd ]; then
     for process in /proc/[0-9]*; do
-      cwd="$(readlink "$process/cwd" 2>/dev/null | tr '[:cntrl:]' '?')"
-      [ -z "$cwd" ] || printf '%s\t%s\n' "${process#/proc/}" "${cwd% (deleted)}"
+      cwd="$(readlink "$process/cwd" 2>/dev/null)" || continue
+      printf '%s\t%s\n' "${process#/proc/}" "$(printf %s "${cwd% (deleted)}" | tr '[:cntrl:]' '?')"
     done
   else
     lsof -w -a -u "$(id -u)" -d cwd -Fpn | awk '
