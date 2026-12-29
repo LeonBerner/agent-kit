@@ -480,6 +480,10 @@ an_unknown_id_is_refused() {
     expect_code 3 "made $other"
     effort remove "$other"
     expect_code 3 "remove $other"
+    effort note "$other" plan value
+    expect_code 3 "note $other"
+    effort notes "$other"
+    expect_code 3 "notes $other"
   done
   [[ -d "$folder" ]] || wrong "the folder of another effort is gone"
 }
@@ -496,6 +500,79 @@ resume_continues_an_effort() {
   effort resume "$id"
   expect_code 0 "resume without the folder"
   [[ -d "$folder" ]] || wrong "resume did not make the folder again"
+}
+
+# Usage: expect_notes <what> [<line>]... The lines can come in each order.
+expect_notes() {
+  local what="$1" expected=""
+  shift
+  expect_code 0 "$what"
+  [[ $# == 0 ]] || expected="$(printf '%s\n' "$@" | LC_ALL=C sort)"
+  [[ "$(LC_ALL=C sort <<<"$out")" == "$expected" ]] || wrong "$what: the notes are '$out', not '$expected'"
+}
+
+a_note_replaces_only_the_one_with_the_same_key() {
+  begin notes || return 0
+  local value='  a\tb & c/d  "e" %s * é '
+  effort notes "$id"
+  expect_notes "without a note"
+  effort note "$id" task-1.status open
+  expect_code 0 "the first note"
+  # As a pattern, the first key would also match the second one.
+  effort note "$id" task-1-status other
+  effort note "$id" task-1.status.2 longer
+  effort note "$id" plan "$value"
+  effort note "$id" task-1.status "$value"
+  expect_code 0 "a note with the same key"
+  effort notes "$id"
+  expect_notes "after a change" "task-1.status$tab$value" "task-1-status${tab}other" "task-1.status.2${tab}longer" \
+    "plan$tab$value"
+}
+
+a_note_with_a_wrong_key_or_value_is_refused() {
+  begin wrong-notes || return 0
+  local before text
+  effort note "$id" plan first
+  expect_code 0 "a right note"
+  before="$(cat "$state")"
+  for text in Plan a_b "a b" a/b "a${tab}b" $'a\nb' é; do
+    effort note "$id" "$text" value
+    expect_code 2 "the key '$text'"
+  done
+  for text in "a${tab}b" $'a\nb' $'a\rb' $'a\eb' $'a\177b'; do
+    effort note "$id" plan "$text"
+    expect_code 2 "the value $(printf %q "$text")"
+  done
+  [[ "$(cat "$state")" == "$before" ]] || wrong "a wrong note changed the state file"
+}
+
+notes_change_nothing_of_the_effort_and_stay_after_it() {
+  start_session first
+  start_session second
+  begin_in first own-lines || return 0
+  local first="$out" key value="$work/elsewhere" lines=()
+  for key in id status project folder owner worktree made cache note; do
+    effort_in second note "$id" "$key" "$value"
+    expect_code 0 "the note $key from another session"
+    lines+=("$key$tab$value")
+  done
+  expect_owner first
+  effort list
+  grep -q "^$id${tab}running$tab.*$tab$project\$" "$work/out" || wrong "list shows another effort: $out"
+  effort_in first resume "$id"
+  expect_code 0 resume
+  [[ "$out" == "$first" ]] || wrong "resume prints '$out', not '$first'"
+  effort_in second notes "$id"
+  expect_notes "from another session, after resume" "${lines[@]}"
+  effort_in first remove "$id"
+  expect_code 0 remove
+  expect_last finished
+  [[ ! -e "$folder" ]] || wrong "the folder of the effort is still there"
+  [[ -d "$value" ]] || wrong "the folder in the notes is gone"
+  effort note "$id" status open
+  expect_code 4 "a note for a finished effort"
+  effort notes "$id"
+  expect_notes "after the end" "${lines[@]}"
 }
 
 list_shows_each_effort() {
@@ -1321,6 +1398,9 @@ tests=(
   wrong_arguments_change_nothing
   an_unknown_id_is_refused
   resume_continues_an_effort
+  a_note_replaces_only_the_one_with_the_same_key
+  a_note_with_a_wrong_key_or_value_is_refused
+  notes_change_nothing_of_the_effort_and_stay_after_it
   list_shows_each_effort
   worktree_refuses_a_path_that_exists
   made_marks_a_noted_worktree

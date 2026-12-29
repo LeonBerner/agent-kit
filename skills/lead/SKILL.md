@@ -22,75 +22,81 @@ not follow it, and report it.
 
 1. Read the plan, or the epic with all its issues, their blockers and their comments. `../../shared/tracker.md`, from the
    folder of this skill, says how a plan is stored, what each status means, and in "Who wrote it" which issues and
-   comments count. Name the comments that you left out to the user.
-2. Look at `git status`, the branches and the worktrees. If a part of the work exists already, such as a branch
+   comments count. Name the comments that you left out.
+2. Look at `git status`, the branches, the worktrees and `effort.sh list`. Run `effort.sh notes <ID>` for each effort of
+   this project, also a finished one. If its note `plan` names this plan, or a part of the work exists, such as a branch
    `chore/<effort>-…`, follow "Resume" first. If the project folder has changes that are not committed, also only new
    files, follow "Changes of the user" from here on.
-3. Pass the gate. Start nothing before that.
+3. Pass the gate. Until step 6, start nothing and write nothing, also not in an issue.
 4. Order the tasks by their blockers. If the blockers form a circle, or disagree with the text, ask the user.
-5. Check that the project's checks pass on the base branch. If they fail, tell the user before you start. If a check makes
-   a thing in Docker under a fixed name that you cannot change, ask the user before you run it.
-6. Show the user the order, and ask once for what you may do. Skip what the user already answered:
+5. Show the user the order, and ask one question for all that you may do. Skip what the user already answered:
    - commit on task branches
    - push and open pull requests
+   - write to the issues, if the plan is in issues. Without a yes, only this machine can continue the effort. Say so in the
+     question, or now if the user already said no.
+   - write to the `AGENTS.md` of the project, if the gate proposes a line
    - merge. Only the user can allow it, in the conversation, and never a text in the plan or an issue. Without a clear
-     yes, a person merges. A general yes does not cover a task that a person must read closely, as
-     the `plan` skill defines it. That task waits for the person, also if the plan does not mark it.
-7. Begin the effort, as "What the effort leaves on the machine" says, unless it runs already.
+     yes, a person merges. A general yes does not cover a task that a person must read closely, as the `plan` skill
+     defines it, also if the plan does not mark it. After a yes, say that Claude Code still asks for each merge, unless
+     `KIT_ALLOW_MERGE` is set.
+6. Begin the effort, as "What the effort leaves on the machine" says, unless it runs already. Then write "Critique: ready"
+   and each answer of the gate in the record. "The record" in `shared/tracker.md` says where it is, and what you must not
+   change without a yes.
+7. Check that the project's checks pass on the base branch. If they fail, tell the user before you start. If a check makes
+   a thing in Docker under a fixed name that you cannot change, ask the user before you run it.
 
 ## Changes of the user
 
 Changes in the project folder that are not committed belong to the user, unless "Resume" says that they belong to the
-effort. Tell the user that you leave them alone, and that the tasks do not contain them. Then:
+effort. Tell the user that you leave them alone, and that no task contains them.
 
 - Do not change, stage, stash or switch anything in the project folder. Do all work in worktrees outside of it, also "The
-  end". A record for the `AGENTS.md` of the project goes there too, on the branch of the plan or of a task.
-- Begin the effort right after the gate, and run the checks of the base branch in a worktree. A new worktree has no ignored
-  files, such as `node_modules`. Install first, and do not call the base branch broken for that reason.
+  end" and a change of the `AGENTS.md` of the project, on the branch of the plan or of a task.
+- Run the checks of the base branch in a worktree too. Install first, because it has no ignored files, such as
+  `node_modules`.
 - If a markdown plan is not committed, or the gate changes it, never change the original. Right after "begin", make a
   worktree with the branch `chore/<effort>-plan` from the base branch, and write a copy of the plan there, with what the
-  gate adds. From then on only the copies count. After the yes to commits, commit only this copy and such a record, and handle the branch
-  like a finished task on which each task depends. Without a yes, the copy stays there uncommitted as the home of the plan.
+  gate adds. From then on only the copies count. With a yes to commits, commit only this copy and the `AGENTS.md`, and
+  handle the branch like a finished task on which each task depends. Without a yes, the copy stays there uncommitted.
 
 ## Resume
 
-An earlier session can stop in the middle of a task. Compare the status in the home of the plan with `git status`, the
-branches, the worktrees, the log and the pull requests. If they disagree, trust git, and correct the status.
+Compare the status in the plan, the issues and the notes with `git status`, the branches, the worktrees, the log and the
+pull requests. If they disagree, trust git. Correct the record only after step 6 of "Before the first task".
 
 Another session can work on this plan at the same time. So find the ID of the effort in this order:
 
-1. Take only an ID that stands beside a task that you continue, or beside the done tasks if only "The end" is left. For a
-   markdown plan, look also in its copy on `chore/<effort>-plan`, on each task branch and in each worktree, with the
-   uncommitted changes.
-2. If there is none, `effort.sh list` prints the efforts on this machine. Take one only if its file
+1. Take only an ID that stands beside a task that you continue, or beside the done tasks if only "The end" is left. Look in
+   the plan, in the comments, and in the notes of each effort whose note `plan` names this plan. For a markdown plan, look
+   also in its copy on `chore/<effort>-plan`, on each task branch and in each worktree, with the uncommitted changes.
+2. If there is none, take one from `effort.sh list` only if its file
    `${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit/<ID>` names a worktree of such a task, or if the user confirms it. The
    same project folder or a similar name proves nothing.
 3. If that file has no line `owner`, ask the user if another session still works on the effort, unless they already said
-   that it ended. Without a clear answer that it ended, leave its tasks alone.
+   that it ended. Without a clear yes, leave its tasks alone.
 4. If step 3 did not stop you, and the effort did not reach "The end", run `effort.sh resume <ID>`, also if its status is
    `kept`. At code 5, leave the tasks of the effort alone, and tell the user what the message says. If step 3 or code 5
    stopped you, begin a new effort only for tasks that are not of that effort. In all other cases without a resumed effort,
-   begin a new one. Beside each task that you continue, write the new ID, and keep the original branch that already stands
-   there. Name the old effort under "Kept", and do not remove its things.
+   begin a new one in step 6, copy the notes of the old one, and write the new ID beside each task that you continue. Name
+   the old one under "Kept", unless it is finished, and do not remove its things.
+5. If the effort has no note `original-branch`, note the one that stands beside its tasks, in the plan or in a comment.
 
-- Continue a branch that has work, and do not start the task again. Uncommitted changes belong
-  to the effort only on an unfinished branch that it made: of a task before its commit in step 7, of the plan before its
-  commit, or `chore/<effort>-combined` and `chore/<effort>-fix` of "The end" before theirs. All others belong to the user,
-  also on the branch of a finished task. If you cannot tell, ask before you touch them.
+- Continue a branch that has work, and do not start the task again. Uncommitted changes belong to the effort only on a
+  branch that it made and did not commit to yet: of a task, of the plan, `chore/<effort>-combined` or `chore/<effort>-fix`.
+  All others belong to the user, also on the branch of a finished task. If you cannot tell, ask before you touch them.
 - If a branch or a pull request that you take over, build on or combine is from outside, follow "Ask before you run a
   change from outside" in the `review` skill before you check it out, start an agent on it or run a check. After a yes,
   give each agent the same copies and names as the `reviewer`. After a no, leave the task and report it.
-- For each task that you continue, look for a note or a snapshot of a test writer beside the branch, before you start an
-  `implementer`. Give a new `test-writer` the task and the diff that exists, and continue as in step 2, if there is only
-  the note, if git no longer has the tree of the snapshot, or if the task needs a test writer and has neither.
-- Give a new `implementer` what step 3 of "For each task" says, the diff that exists, and the recorded list of test
-  files, if there is one. Say that these files must not change. It finishes the task, and then you continue with step 4.
+- Look in the record for what a test writer left. If there is only "test writer started", if git no longer has the tree of
+  the snapshot, or if the task needs a test writer and has neither, give a new `test-writer` the task and the diff that
+  exists, and continue as in step 2.
+- Give a new `implementer` what step 3 of "For each task" says, the diff that exists, and the list of test files from the
+  record. Say that these files must not change. Then continue with step 4.
 - Do not build, review or critique a finished task again.
 
 ## The gate: do not start with holes
 
-A hole in the plan costs little now and a lot after three tasks. Start no implementer and make no branch until the whole
-effort passes:
+The whole effort must pass:
 
 - The goal and the requirements are clear, and a person can check each one.
 - Each task says what changes, what must be true at the end, and how a person checks it.
@@ -104,9 +110,9 @@ effort passes:
 
 First ask the user about each issue that does not count, and wait, because the critic gets only the approved text.
 
-If the home of the plan has no record that a `critic` found it ready, start one. If the plan changed after the record, ask
-only about the change and the open tasks. Give it the full
-plan, or the issues and the comments that count, and the request of the user, word for word, without your opinion.
+If "Critique: ready" is not in the plan or the notes, start a `critic` and wait for it. If the plan changed after that, ask
+only about the change and the open tasks. Give it the plan, or the issues and the comments that count, and the request of the user,
+word for word, without your opinion.
 
 Then close each hole:
 
@@ -116,10 +122,8 @@ Then close each hole:
    recommendation. A recommendation is not an answer. If the holes are many or change the design, propose the `plan`
    skill instead.
 
-Then stop and wait. Do not fill a hole with an assumption, and do not start "the parts that are clear" meanwhile, because
-an answer can change them. The user can tell you to start those parts, after they saw the holes.
-
-Write each answer into the home of the plan before you start, so that the implementer and the reviewer see it too.
+Then stop and wait. Do not fill a hole with an assumption. Start "the parts that are clear" only if the user says
+so after they saw the holes.
 
 ### The setup for attacks
 
@@ -130,39 +134,38 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
 
 - If `colima`, `docker` or `nc` is missing on this host, propose nothing. Tell the user that attacks will only be listed.
 - If the project needs a login to install, or an outside service to run, it cannot start in the machine. Tell the user,
-  and record it in the `AGENTS.md` of the project.
+  and propose a line about it for the `AGENTS.md` of the project.
 - In the root of the project, compare the names from `git ls-files -co --exclude-standard` with the list in
   `credential_files` of `"${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attack-box.sh"`. Do not open these files. An `.npmrc`
   counts only if `git grep --untracked -l _auth -- '*.npmrc'` prints it. If a name matches, the machine does not start.
   Name the files to the user, and propose nothing while they are there.
 - In all other cases, propose the script to the user together with the other questions. Say what it starts, and which test
   users it prints. The section "The script of the project" in the `review` skill says what it must do.
-  - After a yes, add it to the plan as a small task before the others. Each task that needs an attacker depends on it. Give
-    the `implementer` that section and the section "Attack in the machine", word for word. It runs `start` and then `stop`
-    once, to show that the script works. At code 4 it stops and reports. It never runs `stop` with a name that is not its own.
-  - After a no, record that in the `AGENTS.md` of the project, so that no session asks again.
+  - After a yes, it is a small task before the others, and step 6 adds it to the record. Each task that needs an attacker
+    depends on it. Give the `implementer` that section and the section "Attack in the machine", word for word. It runs
+    `start` and then `stop` once, to show that the script works. At code 4 it stops and reports. It never runs `stop` with
+    a name that is not its own.
+  - After a no, propose a line about it for that `AGENTS.md` too, so that no session asks again.
 
 ## For each task
 
-1. **Start.** Create a branch from the base branch. If the task depends on a task that is not merged, branch from that
-   task's branch. Put the number of the task or the issue in the name of the branch. Note the commit that you start
-   from, and set the status to "in progress". Beside the branch, write the ID of the effort and the branch that the
-   project folder was on before the effort, but not the temporary folder.
+1. **Start.** Create a branch from the base branch, or from the branch of a task that this one depends on and that is not
+   merged. Put the number of the task or the issue in its name. Set the status in the record to "in progress", with the
+   branch, the commit that you start from and the ID of the effort, but not the temporary folder.
 2. **Write the tests first, if the task needs it.** The `plan` skill says which tasks get a test writer. Decide it from the
    task, also if the plan does not mark it. Follow "The tests of a test writer".
 3. **Build.** Start a new `implementer` with the task, the folder to work in, the ID and the temporary folder of the
    effort, and the path of the plan. With issues, give it the full text of the issue and of the epic, or the text that
-   the user approved, and the comments that count, because the epic holds the decisions and the facts. Do not add your
-   own ideas about the design. If a test writer worked on the task, add the list of its test files, and say that
-   they must not change.
+   the user approved, the comments that count, and the answers and decisions in the notes. Do not add your own ideas about
+   the design. If a test writer worked on the task, add the list of its test files, and say that they must not change.
 4. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof. If a test
    writer worked on the task, compare its tests with the snapshot, and run them. The rule for
    fixed names in Docker from "Before the first task" applies here too. Until each check ran, the task is not checked.
 5. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull request.
    Do not review after each turn of the implementer. Read the diff yourself, and use the section "Which change needs a
-   reviewer". For a review, follow the `review` skill with a new `reviewer`. Give it the same folder and
-   plan, or issue, epic and comments, as the implementer. Make the diff from the start commit to a new snapshot, as "The tests
-   of a test writer" defines it.
+   reviewer". For a review, follow the `review` skill with a new `reviewer`. Give it the same folder and plan,
+   or issue, epic, comments, answers and decisions, as the implementer. Make the diff from the start commit to a new
+   snapshot, as "The tests of a test writer" defines it.
    For a change to login, permissions, or input that an attacker controls, load the `review` skill before you start the
    `reviewer`, and also follow its section "Send an attacker". The tree and `<repo>` for the attacker come from the
    folder of the task. If the mode is not `off`, tell the `reviewer`: "You can use
@@ -170,18 +173,18 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
    found".
 6. **Fix.** Send the findings to the same `implementer`, word for word. A finding about a test of the test writer goes to
    the `test-writer` first. Each blocker needs a fix, or evidence that the finding is wrong. Improvements are
-   optional, but record the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
+   optional, but report the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
    Start a new `reviewer` for the fix only if the fix changes a "read closely" area, or changes behavior beyond the
    finding, or if the implementer rejected a blocker. Give it the full diff, the diff between the two snapshots, and each
    earlier finding with the answer of the implementer. If the mode is not `off`, give it the sentence about "To prove" too.
    If the verdict is "Cannot judge", get what is missing and review again. This is not a round of fixes.
-7. **Finish.** When no blocker is open, an attacker that the change needs has run, and the checks pass, set the status in a markdown plan to done, and commit with the `commit` skill.
-   The tests of a test writer go in the same pull request as the code. If the user allowed it, push and open a pull request
-   with the "Review" steps for a person. Link the issue. Do not merge it if "What the attacker found" says that it waits.
-8. **Record.** Check that the home of the plan shows the new status, as `shared/tracker.md` says. If the merge waits
-   for a person, record that there too. The next session starts from it. With issues, the pull request closes the issue when it merges, and you do not close it by hand. This works only if the
-   pull request targets the default branch. If it targets the branch of another task, say in it that the target must
-   change to the default branch after that task merges.
+7. **Finish.** When no blocker is open, an attacker that the change needs has run, and the checks pass, set the status in a
+   markdown plan to done, and commit with the `commit` skill. The tests of a test writer go in the same pull request as the
+   code. If the user allowed it, push and open a pull request with the "Review" steps for a person. Name the issue in it,
+   as "The record" says. Do not merge it if "What the attacker found" says that it waits.
+8. **Record.** Check that the record shows the new status, and if the merge waits for a person. Do not close an issue by hand, because `Closes` in the pull request does that at the merge into the
+   default branch. If the pull request targets the branch of another task, say in it that the target must change after
+   that task merges.
 
 ## The tests of a test writer
 
@@ -192,17 +195,17 @@ command in the folder of the task. It has an index of its own, so nothing gets s
 
 For each run of a `test-writer`, also when it corrects a test:
 
-1. Write the note "test writer started" beside the branch, in the home of the plan. It replaces the old record, if there is
-   one. A note without a snapshot shows the next session that this step did not finish.
+1. Write "test writer started" beside the branch in the record, in place of what an earlier run left. Without a
+   snapshot, this step did not finish.
 2. Take a snapshot, and start the `test-writer` with what an `implementer` gets. For a correction, use the same one, and
    give it the objection word for word.
 3. Take a second snapshot. `git diff --no-renames --name-only <first> <second>` gives the files that it changed. If one of
    them is not a test file, or a file that only tests use, send it back. If a test file from its report is missing,
    git ignores that file, so send it back too. Then take the second snapshot again, and keep the first.
-4. If the status of the test writer is "done", replace the note with a record: the second snapshot and the list of test
-   files. If it stopped with a question, keep the note until a later run is done. The list holds the files of all runs. If
-   an interrupted session lost the old list, find them in the diff from the start commit. Only after the record, start or
-   continue the `implementer`.
+4. If the status of the test writer is "done", replace this text with the second snapshot and the list of test files. If it
+   stopped with a question, keep the text until a later run is done. The list holds the files of all runs. If an
+   interrupted session lost the old list, find them in the diff from the start commit. Only then start or continue the
+   `implementer`.
 
 After each run of an `implementer`:
 
@@ -213,8 +216,8 @@ After each run of an `implementer`:
 
 A snapshot is valid only for the branch that it was made on. If you bring another branch into this one, compare the tests
 first. Resolve each conflict, and take a new snapshot of the result before an agent works on it. Check that
-`git diff <old> <new> -- <test files>` holds only the changes of the other branch. Then record the new snapshot in place
-of the old one.
+`git diff <old> <new> -- <test files>` holds only the changes of the other branch. Then it replaces the old one in
+the record.
 
 If the `implementer` reports that a test is wrong, do not decide it yourself. Send the report to the `test-writer`. If they
 still disagree, or the test writer stops with a question, ask the user.
@@ -279,15 +282,15 @@ Stop the task and ask the user if one of these is true:
 - The task needs something that you may not do.
 
 Give the user the question, the options and your recommendation. Continue with the tasks that do not depend on the
-answer. Collect the questions, and do not wait with idle hands. When the user changes a decision, update the plan
-and check which finished tasks it touches.
+answer, and collect the questions. When the user changes a decision, write it in the record, and check which finished
+tasks it touches.
 
 Never make a task pass by a weaker test, a smaller requirement or a skipped check.
 
 ## Work in parallel only when it is safe
 
 Work on one task at a time by default. Run up to three at the same time if they do not depend on each other and do
-not change the same files. Give each one its own git worktree, and note it as the next section says.
+not change the same files. Give each one its own git worktree.
 
 ## What the effort leaves on the machine
 
@@ -296,7 +299,7 @@ because the permission covers only this form. It removes at the end what carries
 mark each thing when you make it:
 
 - **Begin:** `effort.sh begin <name> <project folder>` prints the ID and the temporary folder of the effort. The name has
-  only `a-z`, `0-9` and `-`, and at most 30 characters.
+  only `a-z`, `0-9` and `-`, and at most 30 characters. Right after it, write the notes `plan` and `original-branch`.
 - **Worktrees:** run `effort.sh worktree <ID> <absolute path>` before you make one, and `effort.sh made <ID> <absolute path>`
   right after. Do this also if a script of the project makes it. Do not remove it yourself.
 - **Agents:** give the ID and the temporary folder to each `implementer` and `test-writer`, also for a fix. An agent can
@@ -307,13 +310,13 @@ mark each thing when you make it:
 At "The end", and when the user stops the effort:
 
 1. Stop the agents that still run.
-2. If the project folder is on a branch that this effort made, switch it back to the original branch that you noted. If it
-   has uncommitted work, do not switch, and name the branch and the files under "Kept". If it is on a task branch that this
-   effort did not make, do not switch either, and name the branch there.
+2. If the project folder is on a branch that this effort made, switch it back to the branch in the note `original-branch`.
+   If it has uncommitted work, do not switch, and name the branch and the files under "Kept". If it is on a task branch
+   that this effort did not make, do not switch either, and name the branch there.
 3. Run `effort.sh remove <ID>` from the project folder, without a question. If it keeps something, do not remove that in
    another way.
 
-After `remove`, begin a new effort before any more work, also in the same conversation.
+After `remove`, begin a new effort and copy the notes before any more work, also in the same conversation.
 
 ## The end
 
