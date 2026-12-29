@@ -107,6 +107,42 @@ This turns off the `Co-Authored-By` trailer, the pull request text and the sessi
 Code 2.1.281 or later. If a project wants attribution, set `attribution` in its `.claude/settings.json`,
 which has priority over the user settings.
 
+### Let agents write in the folder of an effort
+
+`/kit:lead` makes a temporary folder for each effort, `kit-<name>-<random>`, and its agents write there. In a permission
+mode that asks, such as `default` or `acceptEdits`, Claude Code asks for each of these files. This rule stops that, for
+the main session and for its agents. On macOS:
+
+```json
+{
+  "permissions": {
+    "allow": ["Edit(//private/var/folders/*/*/T/kit-*-*/**)"]
+  }
+}
+```
+
+On Linux, the rule is `Edit(//tmp/kit-*-*/**)`.
+
+**Compare the rule with your folder,** because `TMPDIR` can name another place. `effort.sh begin` prints the folder of the
+effort, and makes it directly below the path that this command prints:
+
+```sh
+(cd "${TMPDIR:-/tmp}" && pwd -P)
+```
+
+If that is another place, take this path, put one more `/` before it, and add `/kit-*-*/**` after it.
+
+The rule lets each session of Claude Code create, change and read files in the folder of each effort, with the file tools
+and with a redirect such as `echo x > <file>`. It does not cover a file beside such a folder, also not through `..` or a
+link.
+
+Claude Code still asks in these cases:
+
+- **Commands that read, such as `cat` and `ls`:** to allow them too, add the same rule with `Read` in place of `Edit`.
+- **Commands that change files, such as `mkdir`, `cp` and `rm`:** the mode `default` asks, and `acceptEdits` does not.
+- **Scripts and other programs that write there:** they need a rule of their own, such as for `Bash`.
+- **The short path on macOS:** the rule does not match `/var/folders/…` without `/private`, as `$TMPDIR` has it.
+
 ## What is in it
 
 | Part | Use |

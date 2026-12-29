@@ -29,3 +29,14 @@ Then close each hole:
 
 Then stop and wait. Do not fill a hole with an assumption. Do not start "the parts that are clear" meanwhile,
 because an answer can change them. The user can tell you to start those parts, after they saw the holes.
+
+## In the message with the order
+
+When you show the order in step 5 of "Before the first task", also if you have nothing to ask, start with this message:
+
+> The agents write in a temporary folder of the effort, `kit-<name>-<random>`. If Claude Code asks before each file
+> there, a rule in your settings stops most of these questions:
+> https://github.com/LeonBerner/agent-kit#let-agents-write-in-the-folder-of-an-effort
+
+It is not a question. You cannot see for sure if the permission mode asks, or if the rule is there, so do not check.
+Leave the message out only if you know that the mode is auto, or that permission checks are off.
