@@ -1,3 +1,5 @@
+<img src="assets/banner.svg" alt="agent-kit: opinionated skills, subagents and working rules for coding agents" width="100%">
+
 # agent-kit
 
 Opinionated skills, subagents and working rules for coding agents, as one Claude Code plugin.
