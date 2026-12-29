@@ -6,6 +6,10 @@ Opinionated skills, subagents and working rules for coding agents, as one Claude
 
 The plugin needs only Claude Code, git and a POSIX shell.
 
+Optional: [Colima](https://github.com/abiosoft/colima) and the Docker command, for the virtual machine in which attacks
+on a change run. The machine is apart from your other Colima profiles, and needs 5 GB of available memory. The kit does
+not install Colima.
+
 On a machine with a clone, add the clone. Claude Code then reads your working copy.
 
 ```sh
@@ -63,6 +67,7 @@ claude plugin uninstall kit@agent-kit
 | Command | What it does |
 | --- | --- |
 | `test/smoke.sh` | Runs all the checks. Run it before each commit |
+| `test/attack-box.sh` | Tests the virtual machine for attacks, in about 10 minutes. Run it after a change of its script |
 | `claude --plugin-dir .` | Starts a session with the kit from this clone, without an install |
 
 [AGENTS.md](AGENTS.md) has the rules for a change to this repo.
@@ -93,6 +98,7 @@ which has priority over the user settings.
 | `/kit:prototype` | See how a design could look, compare variants, and iterate in a Claude artifact. The agreed version goes on a `prototype/<name>` branch |
 | `/kit:design` | Design a user interface that belongs to one product and does not look generated |
 | `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles |
+| `skills/review/scripts/attack-box.sh` | Run attack scripts against a project in a virtual machine without a network to the outside. The project starts with its own script, `.kit/attack-setup.sh`. The machine goes away after use, and only a disk with the downloaded images stays. `attack-box.sh delete` removes the disk |
 | `/kit:commit` | Branch, commit and title a pull request |
 | `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
 | `kit:critic` | Look for gaps, wrong facts and work that makes no sense in a plan, before anybody builds it. It cannot change files |

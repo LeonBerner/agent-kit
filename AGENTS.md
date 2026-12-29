@@ -33,6 +33,7 @@ opinions on how coding agents work. Codex and OpenCode support comes later.
   message must say how to fix the problem.
 - **Few dependencies.** A hook or a script needs only a POSIX shell, git and the standard Unix tools. Do
   not add Python, Node, `jq` or a package. If a check needs a parser, look for a simpler check first.
+  The one exception is `skills/review/scripts/attack-box.sh`, which also needs Colima, the Docker command and `nc`.
 - **Always-on text.** `hooks/rules.md` costs context in every session. Prefer a skill.
 - **No symlinks in `skills/` or `agents/`.** Codex drops them without an error. If two skills need the
   same text, put a real file in `shared/` and refer to `../../shared/<file>`.
@@ -68,3 +69,6 @@ it. If a change makes a doc wrong, update that doc in the same task.
 ## Checks
 
 Run `test/smoke.sh` before each commit. It does not run a model, so try a new skill in a session too.
+
+After a change of `attack-box.sh` or `attack.Dockerfile` in `skills/review/scripts/`, also run `test/attack-box.sh`. It
+starts a real virtual machine and takes about 10 minutes, so `test/smoke.sh` does not run it.
