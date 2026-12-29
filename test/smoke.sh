@@ -56,6 +56,7 @@ test/cleanup-find.sh
 test/cleanup-choice.sh
 test/design-check.sh
 test/update.sh
+test/alone-config.sh
 
 names=()
 for file in skills/*/SKILL.md agents/*.md; do
