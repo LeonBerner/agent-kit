@@ -7,8 +7,8 @@ description: Lead an epic, an approved plan or a set of issues to the end, with 
 
 # Lead
 
-You run the work and own the result. You do not write the code. The `implementer` builds, you check the result and
-choose what needs a `reviewer`, and the user decides.
+You run the work and own the result. You do not write the code. The `implementer` builds, for some tasks after a
+`test-writer`, you check the result and choose what needs a `reviewer`, and the user decides.
 
 Run this skill in the main conversation, because it asks the user questions and starts subagents.
 
@@ -33,7 +33,10 @@ An earlier session can stop in the middle of a task. Compare the status in the h
 branches, the worktrees, the log and the pull requests. If they disagree, trust git, and correct the status.
 
 - Continue a branch that has work, also uncommitted work. Do not start the task again.
-- Give a new `implementer` the task and the diff that exists. It finishes the task, and then you continue with step 3.
+- If the task needs a test writer, look for the snapshot of its tests beside the branch, before you start an
+  `implementer`. If there is none, or git no longer has that tree, give a new `test-writer` the task and the diff that
+  exists, and continue as in step 2.
+- Give a new `implementer` the task and the diff that exists. It finishes the task, and then you continue with step 4.
 - Do not build, review or critique a finished task again.
 
 ## The gate: do not start with holes
@@ -43,6 +46,8 @@ effort passes:
 
 - The goal and the requirements are clear, and a person can check each one.
 - Each task says what changes, what must be true at the end, and how a person checks it.
+- Each task that gets a test writer, as the `plan` skill defines it, names the interface that the tests call, with its
+  input and its results. If it is missing, ask the user, also if the code suggests one. Put your proposal in the question.
 - No task needs a decision that nobody made, or a fact that nobody gave.
 - The facts that the plan states about the project are still true.
 - What the work needs is available, such as access, a key, a test system or a design.
@@ -69,26 +74,65 @@ Write each answer into the home of the plan before you start, so that the implem
 1. **Start.** Create a branch from the base branch. If the task depends on a task that is not merged, branch from
    that task's branch. Put the number of the task or the issue in the name of the branch. Note the commit that you start
    from, and set the status to "in progress".
-2. **Build.** Start a new `implementer` with the task, the folder to work in, and the path of the plan. With issues, give it
+2. **Write the tests first, if the task needs it.** The `plan` skill says which tasks get a test writer. Decide it from the
+   task, also if the plan does not mark it. Follow "The tests of a test writer".
+3. **Build.** Start a new `implementer` with the task, the folder to work in, and the path of the plan. With issues, give it
    the full text of the issue and of the epic, because the epic holds the decisions and the facts. Do not add your own
-   ideas about the design.
-3. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof.
-4. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull request.
+   ideas about the design. If a test writer worked on the task, add the list of its test files, and say that they must
+   not change.
+4. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof. If a test
+   writer worked on the task, compare its tests with the snapshot, and run them.
+5. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull request.
    Do not review after each turn of the implementer. Read the diff yourself, and use the section "Which change needs a
    reviewer". For a review, follow the `review` skill with a new `reviewer`. Give it the same plan, or issue and epic, as
    the implementer. Take a snapshot with `git add -A && git write-tree`, and make the diff from the start commit to it.
-5. **Fix.** Send the findings to the same `implementer`, word for word. Each blocker needs a fix, or evidence that
-   the finding is wrong. Improvements are optional, but record the ones that you skip. Then do step 3 again, and compare
-   the fix with each finding yourself. Start a new `reviewer` for the fix only if the fix changes a "read closely" area, or
-   changes behavior beyond the finding, or if the implementer rejected a blocker. Give it the full diff, the diff between
-   the two snapshots, and each earlier finding with the answer of the implementer.
+6. **Fix.** Send the findings to the same `implementer`, word for word. A finding about a test of the test writer goes to
+   the `test-writer` first. Each blocker needs a fix, or evidence that the finding is wrong. Improvements are
+   optional, but record the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
+   Start a new `reviewer` for the fix only if the fix changes a "read closely" area, or changes behavior beyond the
+   finding, or if the implementer rejected a blocker. Give it the full diff, the diff between the two snapshots, and each
+   earlier finding with the answer of the implementer.
    If the verdict is "Cannot judge", get what is missing and review again. This is not a round of fixes.
-6. **Finish.** When no blocker is open and the checks pass, set the status in a markdown plan to done, and commit with the `commit` skill. If the user allowed
-   it, push and open a pull request with the "Review" steps for a person. Link the issue.
-7. **Record.** Check that the home of the plan shows the new status, as `shared/tracker.md` says. The next session starts
+7. **Finish.** When no blocker is open and the checks pass, set the status in a markdown plan to done, and commit with the `commit` skill.
+   The tests of a test writer go in the same pull request as the code. If the user allowed it, push and open a pull request
+   with the "Review" steps for a person. Link the issue.
+8. **Record.** Check that the home of the plan shows the new status, as `shared/tracker.md` says. The next session starts
    from it. With issues, the pull request closes the issue when it merges, and you do not close it by hand. This works only if the
    pull request targets the default branch. If it targets the branch of another task, say in it that the target must
    change to the default branch after that task merges.
+
+## The tests of a test writer
+
+The implementer must not change these tests, and git shows if it did. A snapshot is the output of
+`git add -A && git write-tree`.
+
+For each run of a `test-writer`, also when it corrects a test:
+
+1. Remove the old record, if there is one. A missing record then shows the next session that this step did not finish.
+2. Take a snapshot, and start the `test-writer` with what an `implementer` gets. For a correction, use the same one, and
+   give it the objection word for word.
+3. Take a second snapshot. `git diff --no-renames --name-only <first> <second>` gives the files that it changed. If one of
+   them is not a test file, or a file that only tests use, send it back. If a test file from its report is missing,
+   git ignores that file, so send it back too. Then take the second snapshot again, and keep the first.
+4. If the status of the test writer is "done", record the second snapshot and the list of test files beside the branch, in
+   the home of the plan. If it stopped with a question, record nothing until a later run is done. The list holds the files
+   of all runs. If an interrupted session lost the old list, find them in the diff from the start commit. Only after the
+   record, start or continue the `implementer`.
+
+After each run of an `implementer`:
+
+1. Take a new snapshot. `git diff <recorded> <new> -- <test files>` must be empty. If it is not, the `implementer` restores
+   the files with `git restore --source=<recorded> -- <files>`, and reports what it thinks is wrong with the tests.
+2. Run these tests with the option that lists each test by name. Each one must have run and passed. A skipped test, or one
+   that the run does not list, did not pass.
+
+A snapshot is valid only for the branch that it was made on. If you bring another branch into this one, compare the tests
+first. Resolve each conflict, and take a new snapshot of the result before an agent works on it. Check that
+`git diff <old> <new> -- <test files>` holds only the changes of the other branch. Then record the new snapshot in place
+of the old one.
+
+If the `implementer` reports that a test is wrong, do not decide it yourself. Send the report to the `test-writer`. If they
+still disagree, or the test writer stops with a question, ask the user.
 
 ## Which change needs a reviewer
 
@@ -108,7 +152,7 @@ Stop the task and ask the user if one of these is true:
 
 - The review has a blocker after three rounds.
 - The same blocker comes back after a fix.
-- The implementer and the reviewer disagree, and the code does not settle it.
+- The implementer and the reviewer or the test writer disagree, and the code and the plan do not settle it.
 - The plan is wrong or has a gap that needs a decision.
 - The task needs something that you may not do.
 
@@ -133,8 +177,12 @@ you say that it is done:
    as a requirement that fell between two tasks.
 3. Use the whole result once as its user, from the first step to the last. Note each step that is awkward, surprising or
    does not fit the rest of the product.
-4. If you or the reviewer found something, give all of it to one new `implementer`, on a branch of its own. Then check
-   the fix as in step 5.
+4. If you or the reviewer found something, make a branch for the fix from the combined result. If test writers worked on
+   the tasks, resolve each conflict and take a new snapshot there. Compare it with the snapshot of each task: the test
+   files of that task may differ only by the changes of the other tasks. Then record it with the test files of all tasks.
+   Use only this record for the fix, not those of the tasks. A finding about one of these tests goes to a
+   `test-writer` first. Give all the rest to one new `implementer`, with the list of the test files that must not change.
+   Then check the fix as in steps 4 and 6 of "For each task".
 
 Then report:
 

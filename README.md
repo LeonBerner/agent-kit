@@ -87,7 +87,7 @@ which has priority over the user settings.
 | --- | --- |
 | `/kit:writing` | Write in about 80% Simplified Technical English |
 | `/kit:plan` | Spar about an effort, resolve the open questions, and split it into tasks that a person can review. Saves an epic with linked issues, or a markdown file |
-| `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer for each task, and a reviewer before the pull request if the change needs one. Claude cannot start it by itself, so type the command |
+| `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer for each task, a test writer first if the task is risky, and a reviewer before the pull request if the change needs one. Claude cannot start it by itself, so type the command |
 | `/kit:implement` | Design and write code with a domain core, ports and adapters |
 | `/kit:tests` | Write few, useful and fast tests, and report how long the suite takes |
 | `/kit:prototype` | See how a design could look, compare variants, and iterate in a Claude artifact. The agreed version goes on a `prototype/<name>` branch |
@@ -96,6 +96,7 @@ which has priority over the user settings.
 | `/kit:commit` | Branch, commit and title a pull request |
 | `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
 | `kit:critic` | Look for gaps, wrong facts and work that makes no sense in a plan, before anybody builds it. It cannot change files |
+| `kit:test-writer` | Write the failing tests for one task before its code, and change test files only. `/kit:lead` starts it for a behavior change that a person must read closely, and for a risky bug fix. The implementer cannot change these tests |
 | `kit:implementer` | Build one task from an approved plan, or one issue, with a fresh context |
 | `kit:reviewer` | The agent that `/kit:review` starts, with read-only tools and a fresh context |
 | `hooks/rules.md` | Four working rules that load in every session |
