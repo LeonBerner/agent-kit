@@ -1,4 +1,4 @@
-# The rules that effort.sh, find.sh and remove.sh share: which worktree holds work, and which program works where. Each
+# The rules that the scripts of this folder share, such as which worktree holds work, and which program works where. Each
 # rule is only here, because a script with another copy could delete work. A script sets the variable "script" to its
 # name for messages, and then reads this file. It must run with "set -eu" and LC_ALL=C.
 # shellcheck shell=sh disable=SC2034,SC2154
@@ -16,6 +16,10 @@ die() {
   shift
   say "$*"
   exit "$die_code"
+}
+
+quote() {
+  printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"
 }
 
 # --- The state of an effort ---
@@ -248,6 +252,19 @@ docker_answers() {
     probe_tries=$((probe_tries + 1))
   done
   wait "$probe"
+}
+
+# Sets docker_prefix to the settings with which a command reaches the same Docker later, also from another shell.
+find_docker_prefix() {
+  if [ -n "${DOCKER_HOST:-}" ]; then
+    docker_prefix="DOCKER_HOST=$(quote "$DOCKER_HOST") "
+    return 0
+  fi
+  # An older docker command does not have "context show".
+  context="$(docker context show 2>/dev/null </dev/null)" ||
+    context="$(docker context inspect --format '{{.Name}}' 2>/dev/null </dev/null)" ||
+    context="${DOCKER_CONTEXT:-}"
+  docker_prefix="${context:+DOCKER_HOST= DOCKER_CONTEXT=$(quote "$context") }"
 }
 
 # Usage: list_docker <kind> <label>. Prints what Docker calls the thing, a space and its name for a person. After a
@@ -512,7 +529,7 @@ effort_docker_things() {
 add_effort_things() {
   for thing_kind in container network volume image; do
     labeled_things="$(list_docker "$thing_kind" "$1")" || return 1
-    effort_things="$effort_things$(printf '%s\n' "$labeled_things" | sed "/^\$/d; / unclear\$/d; s/^/$thing_kind /")
+    effort_things="$effort_things$(printf '%s\n' "$labeled_things" | sed "/^\$/d; /^[^ ]* [^ ]* unclear\$/d; s/^/$thing_kind /")
 "
   done
 }

@@ -985,7 +985,8 @@ the_build_cache_command_names_the_docker_context() {
 #!/bin/sh
 case "$*" in
   version*) echo 29.0.0 ;;
-  "context show") echo "it's mine" ;;
+  "context show") [ -z "${OLD:-}" ] && echo "it's mine" ;;
+  "context inspect"*) [ "$OLD" = inspect ] && echo "it's mine" ;;
   "system df"*) printf 'Build Cache\t512kB\n' ;;
 esac
 END
@@ -995,6 +996,13 @@ END
   PATH="$work/fake:$PATH" begin context || return 0
   PATH="$work/fake:$PATH" effort remove "$id"
   expect_line "cache${tab}docker-build${tab}500${tab}500$tab$command" "the context"
+  # An older Docker does not know the first command, or both.
+  for OLD in inspect none; do
+    export OLD
+    DOCKER_CONTEXT="it's mine" PATH="$work/fake:$PATH" begin context || return 0
+    DOCKER_CONTEXT="it's mine" PATH="$work/fake:$PATH" effort remove "$id"
+    expect_line "cache${tab}docker-build${tab}500${tab}500$tab$command" "an older Docker, $OLD"
+  done
 }
 
 docker_exists() {

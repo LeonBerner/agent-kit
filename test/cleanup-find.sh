@@ -749,6 +749,7 @@ the_list_names_the_worktrees_that_go_with_an_effort() {
     /^  / { if (found) print; next }
     { found = index($0, start) == 1 }' "$work/err")"
   [[ "$named" == "  $trees/goes"$'\n'"  $trees/used" ]] || wrong "the list names these worktrees of the effort: '$named'"
+  expect_named "find: the effort $id: its command also stops the programs" "deletes its temporary folder $folder"
   run_command "$id"
   [[ ! -e "$trees/goes" && ! -e "$trees/used" ]] || wrong "a named worktree is still there: $(cat "$work/run")"
   [[ -f "$trees/stays/draft.txt" && -e "$trees/locked" ]] || wrong "a worktree that the list did not name is gone"
@@ -784,6 +785,24 @@ an_effort_has_no_command_while_docker_is_silent() {
   PATH="$root/no-docker:$PATH" find_leftovers "$work/elsewhere"
   expect_no_command "$id"
   expect_named "Docker does not answer"
+}
+
+a_volume_with_the_name_unclear_is_named() {
+  mkdir "$work/fake"
+  # The script marks a container that it keeps with the same word.
+  cat >"$work/fake/docker" <<'END'
+#!/bin/sh
+case "$*" in
+  version*) echo 29.0.0 ;;
+  "volume ls --filter label=kit.effort="*) echo "unclear unclear" ;;
+  "volume inspect"*) echo 2026-01-01T00:00:00Z ;;
+esac
+END
+  chmod +x "$work/fake/docker"
+  begin volume
+  PATH="$work/fake:$PATH" find_leftovers "$work/elsewhere"
+  expect data "$id"
+  expect_named "  volume unclear"
 }
 
 # A session has the folder s/<number> with its scratchpad, and -<project>/<session ID> for its background tasks.
@@ -1186,6 +1205,7 @@ tests=(
   the_list_names_the_worktrees_that_go_with_an_effort
   a_program_of_an_effort_has_its_own_line
   an_effort_has_no_command_while_docker_is_silent
+  a_volume_with_the_name_unclear_is_named
   temporary_folders_of_sessions_hold_data
   both_folders_of_the_present_session_are_left_out
   programs_are_maybe_in_use

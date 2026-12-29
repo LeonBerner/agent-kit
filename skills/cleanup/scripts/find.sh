@@ -21,8 +21,9 @@
 #   age-unknown   an image that no container uses
 #   cache         a cache that all projects share, from caches.sh
 #
-# stderr has the reasons and what gets lost. For an effort, it also names the worktrees and the things in Docker that the
-# command removes. An effort has no command if Docker does not answer.
+# stderr has the reasons and what gets lost. For an effort, it also names the worktrees, the things in Docker and the
+# temporary folder that the command removes, and says that it stops programs. An effort has no command if Docker does not
+# answer.
 #
 # The commands can run later. Most of them go through remove.sh, which refuses if the leftover changed after the list.
 # Its header says what it compares and what it cannot see. For a stopped container, the command only checks that it is
@@ -54,10 +55,6 @@ usage() {
 }
 
 # --- The lines ---
-
-quote() {
-  printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"
-}
 
 # Usage: emit <group> <kind> <size> <age> <name> <command>
 emit() {
@@ -137,13 +134,7 @@ read_docker() {
   docker_prefix=
   find_docker
   [ "$docker_is" != none ] || return 0
-  # The commands must reach the same Docker later, also from a shell with other settings.
-  if [ -n "${DOCKER_HOST:-}" ]; then
-    docker_prefix="DOCKER_HOST=$(quote "$DOCKER_HOST") "
-  else
-    context="$(docker context show 2>/dev/null </dev/null)" || context=
-    [ -z "$context" ] || docker_prefix="DOCKER_HOST= DOCKER_CONTEXT=$(quote "$context") "
-  fi
+  find_docker_prefix
   if [ "$docker_is" = silent ]; then
     docker_failed "does not answer" "containers, volumes and images are"
     return 0
@@ -398,7 +389,7 @@ list_effort() {
   id="$1"
   state="$states/$id"
   status="$(values status "$state")"
-  total=0 holds_work='' uses='' going=''
+  total=0 holds_work='' uses='' going='' takes=''
   : >"$job_file.trees"
 
   if [ "$status" = finished ]; then
@@ -419,6 +410,8 @@ list_effort() {
       if ! git_work="$(git_folders_in "$folder" 2>/dev/null)" || [ -n "$git_work" ]; then
         holds_work=1
         say "the effort $id has git repositories or worktrees in its folder $folder"
+      else
+        takes=", and deletes its temporary folder $folder"
       fi
     fi
   fi
@@ -456,9 +449,12 @@ list_effort() {
   fi
   [ "$status" != finished ] || return 0
 
-  if [ -n "$going" ] && [ -n "$effort_stamp" ]; then
-    say "the effort $id has these worktrees, and its command removes them:"
-    printf %s "$going" >&2
+  if [ -n "$effort_stamp" ]; then
+    say "the effort $id: its command also stops the programs in its folder and its worktrees$takes"
+    if [ -n "$going" ]; then
+      say "the effort $id has these worktrees, and its command removes them:"
+      printf %s "$going" >&2
+    fi
   fi
   if [ -n "$docker_things" ]; then
     say "the effort $id has these things in Docker, and its command deletes them:"

@@ -47,7 +47,8 @@ gets lost.
   say what its kind can hold. Do not guess that it is worthless.
 - **Efforts:** the command for an effort also removes the worktrees and the things in Docker that the notes name under it.
   Name each one in "What gets lost" of the effort. If a worktree or an image has a line of its own, add its number, such as
-  "also removes 4". If it has none, give the full path or the name.
+  "also removes 4". If it has none, give the full path or the name. The command also stops the programs of the effort and
+  deletes its temporary folder, so say this too, with the path from the notes.
 - **Programs:** the name is only the process ID, so add the program and its folder from the notes. If other sessions can
   use it, say so.
 - **Temporary folders of sessions:** one line can hold many. Say that an open session can still use its folder, and that
