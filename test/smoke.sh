@@ -19,6 +19,27 @@ while read -r file; do
   [[ -f "$file" ]] || fail "a skill refers to $file, but it does not exist"
 done < <(grep -rhoE 'shared/[a-z0-9-]+\.md' skills agents | sort -u)
 
+# After a compaction, Claude Code keeps only the first 5,000 tokens of a skill, so the end of a long one gets lost.
+size="$(wc -c < skills/lead/SKILL.md)"
+[[ "$size" -le 14000 ]] || fail "skills/lead/SKILL.md has $((size)) bytes, and at most 14000 are allowed. Move details to a file beside it, and name that file at the step that needs it."
+
+while read -r file; do
+  [[ -e "$file" ]] || fail "a file in skills/lead names $file, but it does not exist"
+done < <({
+  grep -hoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9/._-]*[A-Za-z0-9]' skills/lead/SKILL.md | cut -d/ -f2-
+  # shellcheck disable=SC2016
+  grep -hoE '`[a-z0-9-]+\.md`' skills/lead/*.md | tr -d '`' | sed 's|^|skills/lead/|'
+} | sort -u)
+
+# Claude Code fills in its variables only in SKILL.md.
+for file in skills/lead/*.md; do
+  [[ "$file" != skills/lead/SKILL.md ]] || continue
+  # shellcheck disable=SC2016
+  ! grep -q '\${CLAUDE_' "$file" || fail "$file has a variable of Claude Code. Name only the script, and put its path in skills/lead/SKILL.md."
+  # shellcheck disable=SC2016
+  grep -qF '`${CLAUDE_PLUGIN_ROOT}/'"$file"'`' skills/lead/SKILL.md || fail "skills/lead/SKILL.md must name \${CLAUDE_PLUGIN_ROOT}/$file at the step that needs it"
+done
+
 # Each of these has the rule about text in its own file, because an agent can skip a file that it must open first.
 rule=""
 for file in agents/*.md skills/{lead,plan,review,implement}/SKILL.md; do
