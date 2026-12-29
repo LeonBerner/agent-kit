@@ -67,6 +67,7 @@ which has priority over the user settings.
 | `/kit:plan` | Spar about an effort, resolve the open questions, and split it into tasks that a person can review. Saves an epic with linked issues, or a markdown file |
 | `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer for each task, and a reviewer before the pull request if the change needs one. Claude cannot start it by itself, so type the command |
 | `/kit:implement` | Design and write code with a domain core, ports and adapters |
+| `/kit:tests` | Write few, useful and fast tests, and report how long the suite takes |
 | `/kit:prototype` | See how a design could look, compare variants, and iterate in a Claude artifact. The agreed version goes on a `prototype/<name>` branch |
 | `/kit:design` | Design a user interface that belongs to one product and does not look generated |
 | `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles |
