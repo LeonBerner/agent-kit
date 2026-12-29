@@ -24,6 +24,7 @@ test/attacker-rules.sh
 test/attacker-mode.sh
 test/effort.sh
 test/cleanup-find.sh
+test/cleanup-choice.sh
 test/design-check.sh
 test/update.sh
 
