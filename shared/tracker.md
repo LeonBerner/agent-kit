@@ -78,7 +78,7 @@ can write to the repository. Check each author once. If the call fails, or there
 | --- | --- | --- |
 | Can start | Open, and each blocker is met | `Status: open`, and each task in "Depends on" is met |
 | In progress | Assigned, or the label that the project uses, with the branch and the ID of the effort in a comment | `Status: in progress`, with the branch and the ID of the effort |
-| Done | Closed after the merge of its pull request, as "Close the issues" says | `Status: done`, with the branch or the pull request, the ID of the effort, and why it had no reviewer if it had none, in the same commit as the work |
+| Done | Closed after the merge of its pull request, as "Close the issues" says. A comment has the risk level and its reason. | `Status: done`, with the branch or the pull request, the ID of the effort, the risk level and its reason, and why it had no reviewer if it had none, in the same commit as the work |
 
 "The record" says where the status goes if you may not write to the issues.
 
@@ -111,11 +111,13 @@ copied to another effort or to the issues.
 `effort.sh note <ID> <key> <value>` of the `lead` skill writes a note, and `effort.sh notes <ID>` prints all. A new value
 replaces the old one with the same key, and an empty one clears it. Write a value on one line. The keys are:
 
-- `task-<number>`: the status, the branch, the start commit, the pull request, and why it had no reviewer, such as
-  `done, feat/issue-12-login, from 1a2b3c4, pull request 15`. If the task has no number, use a word.
+- `task-<number>`: the status, the branch, the start commit, the pull request, the risk level and its reason, and why it
+  had no reviewer, such as `done, feat/issue-12-login, from 1a2b3c4, pull request 15, high: it changes the login`. If the
+  task has no number, use a word.
 - `task-<number>.tests`: what a test writer left
 - `critique`: `ready, <date>`
-- `end`: `done, <date>`, with the pull request or the branch of the fix, if "The end" of `lead` made one
+- `end`: `done, <date>`, with the pull request or the branch of the fix and its risk level, if "The end" of `lead` made
+  one
 - `answer-<number>`: an answer or a decision, with the task that it is for
 - `plan` and `original-branch`: the link or the absolute path of the plan, and the branch that the project folder was on
   before the effort. Note these two for each effort, and only these two with a yes or a markdown plan. Never write the

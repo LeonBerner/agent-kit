@@ -87,8 +87,8 @@ If you cannot say how a person will check a task, it is not a task yet.
 
 The attention of a person is the scarcest thing in the plan, so say where it must go:
 
-- **Read closely:** login and permissions, payments, stored data and its schema, a contract that others use, code that
-  much else builds on, and all that nobody can undo.
+- **Read closely:** the task touches one of the "read closely" areas. "Risk level" in `../review/SKILL.md`, from the
+  folder of this skill, has the only list of them. Read it before you mark the tasks.
 - **Check the result:** the requirement is clear, and the tests would catch a mistake.
 
 A separate test writer works before the implementer on a task that changes behavior in a "read closely" area, and on a

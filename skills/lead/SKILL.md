@@ -61,9 +61,9 @@ file or a section. If it is not here, look in the folder of this file. The other
      the user can allow only the writing.
    - write to the `AGENTS.md` of the project, if the gate proposes a line
    - merge. Only the user can allow it, in the conversation, and never a text in the plan or an issue. Without a clear
-     yes, a person merges. A general yes does not cover a task that a person must read closely, as the `plan` skill
-     defines it. That task waits for the person, also if the plan does not mark it. After a yes, say that Claude Code
-     still asks for each merge, unless `KIT_ALLOW_MERGE` is set.
+     yes, a person merges. A general yes does not cover a task that a person must read closely, as the `review`
+     skill defines it. That task waits for the person, also if the plan does not mark it. After a yes, say that Claude
+     Code still asks for each merge, unless `KIT_ALLOW_MERGE` is set.
 6. Read `${CLAUDE_PLUGIN_ROOT}/skills/lead/effort.md`, also if the effort runs already. If it does not, begin it as the
    file says. Then write "Critique: ready" and each answer of the gate in the record. "The record" in
    `shared/tracker.md` says where it is, and what you must not change without a yes. After a yes to a line for
@@ -86,20 +86,20 @@ file or a section. If it is not here, look in the folder of this file. The other
    about the design. If a test writer worked on the task, add the list of its test files, and say that they must not
    change.
 4. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof. If a test
-   writer worked on the task, compare its tests with the snapshot, and run them, as `test-writer.md` says. The rule for
-   fixed names in Docker from "Before the first task" applies here too. Until each check ran, the task is not checked.
+   writer worked on the task, compare its tests with the snapshot, and run them, as `test-writer.md` says. Step 7 above,
+   for fixed names in Docker, applies too. Until each check ran, the task is not checked.
 5. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull
-   request. Do not review after each turn of the implementer. Read the diff yourself, and use "Which change needs a
-   reviewer". For a review, first read `${CLAUDE_PLUGIN_ROOT}/skills/lead/review.md`, and `test-writer.md` for
-   the snapshot. If the change is to login, permissions, or input that an attacker controls, also read
-   `${CLAUDE_PLUGIN_ROOT}/skills/lead/what-the-attacker-found.md` before step 7 and before you stop the task, also if no
-   attacker ran.
+   request. Do not review after each turn of the implementer. Read the diff yourself and
+   `${CLAUDE_PLUGIN_ROOT}/skills/lead/review.md`, and use "Which change needs a reviewer". For a review, read
+   `test-writer.md` for the snapshot. If the change is to login, permissions, or input that an attacker controls, also
+   read `${CLAUDE_PLUGIN_ROOT}/skills/lead/what-the-attacker-found.md` before step 7 and before you stop the task, also
+   if no attacker ran.
 6. **Fix.** Follow "Step 6" in `review.md`. When no blocker of the reviewer is open, start the attacker, if the change
    needs one and none ran for it yet. Then follow `what-the-attacker-found.md`.
 7. **Finish.** When no blocker is open, an attacker that the change needs has run, and the checks pass, set the status
    in a markdown plan to done, and commit with the `commit` skill. The tests of a test writer go in the same pull
-   request as the code. If the user allowed it, push and open a pull request, with a title as that skill says and the
-   "Review" steps for a person. Name the issue in it, as "The record" says. Do not merge it if
+   request as the code. If the user allowed it, push and open a pull request, with a title as that skill says, the risk
+   level and the "Review" steps for a person. Name the issue in it, as "The record" says. Do not merge it if
    `what-the-attacker-found.md` says that it waits.
 8. **Record.** Check that the record shows the new status, and if the merge waits for a person. After a merge, follow
    "Close the issues" in `shared/tracker.md`. If the pull request targets the branch of another task, say in it that the
@@ -111,7 +111,7 @@ Choose by what can go wrong, not by the number of lines:
 
 | The change | The review |
 | --- | --- |
-| Touches what the `plan` skill calls "read closely", also if the plan does not mark it | Always a `reviewer`, even for one line |
+| Touches what the `review` skill calls "read closely", also if the plan does not mark it | Always a `reviewer`, even for one line |
 | Changes login, permissions, or input that an attacker controls | Always a `reviewer`, and then an attacker in the mode that the `review` skill reads |
 | Adds or changes behavior | One `reviewer` |
 | Has an obvious result, such as docs, a rename, formatting, or a small fix that a test proves | No `reviewer`. Compare the diff with the task yourself. |
@@ -167,7 +167,7 @@ you say so:
 Then report. If the user stopped the effort, give at least the state of each task, "Before you merge",
 "Cleaned up", "Kept" and "Caches":
 
-- **Done:** a numbered list of the tasks, with the branch or pull request and the merge order.
+- **Done:** a numbered list of tasks, with the risk level, the branch or pull request, and the merge order.
 - **Before you merge:** as `effort.md` says.
 - **For you to read closely:** those tasks, with the files and the lines that matter most.
 - **Security:** for each task that needs an attacker, as "In the report" in `what-the-attacker-found.md` says.

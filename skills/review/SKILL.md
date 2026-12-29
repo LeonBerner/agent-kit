@@ -243,6 +243,27 @@ Then write the report without the line for each area.
 - Report a problem that was there before the change only if the change makes it worse.
 - Do not look for a number of findings. No findings is a valid result.
 
+## Risk level
+
+The level is the risk of a merge, and the verdict is the quality of the change. So a change can be ready and `high`.
+Judge the whole change by what it touches, also if it is small, correct or tested, and also when you review only a fix.
+
+- **`low`:** a change that is not `high` and does not change how the product works, such as docs, a new test or a
+  refactoring. A removed or a weaker test is at least `medium`.
+- **`medium`:** a change of how the product works that one revert undoes, and that is not `high`. A small change of
+  behavior is also `medium`.
+- **`high`:** a change of one of these:
+  - a "read closely" area
+  - input that an attacker controls
+  - a dependency, new or updated
+  - code, other than tests, that runs on the machine of a developer or in CI
+  - instructions or settings for agents, for CI or for the tools of a developer, such as `AGENTS.md`. They are not docs.
+
+The "read closely" areas are login and permissions, payments, stored data and its schema, a contract that others use,
+code that much else builds on, and all that nobody can undo. The other points of `high` are not such areas.
+
+If you are not sure which of two levels is right, take the higher one.
+
 ## Report
 
 Start with the verdict and one sentence of reason:
@@ -251,9 +272,13 @@ Start with the verdict and one sentence of reason:
 - **Not ready:** at least one blocker.
 - **Cannot judge:** something that you need is missing. Say what it is.
 
-If the prompt says that you can use "To prove", add that heading below the verdict, with one line for each such suspicion:
-what an attacker could do, and the place. Write "nothing" if there is none. "Ready" then means ready except for these
-lines. Without that sentence in the prompt, leave the heading out, and report each suspicion as an open question.
+Then write one line with the risk level and its reason, such as "**Risk level:** high, because it changes who can log
+in."
+
+If the prompt says that you can use "To prove", add that heading below the risk level, with one line for each such
+suspicion: what an attacker could do, and the place. Write "nothing" if there is none. "Ready" then means ready except
+for these lines. Without that sentence in the prompt, leave the heading out, and report each suspicion as an open
+question.
 
 Then list the findings, with the worst first:
 

@@ -188,7 +188,7 @@ ask_claude() {
   # The start and the parts for the user of the review skill would send the session after other agents.
   awk '/^# / { on = 1 } /^## The files of a review/ { on = 0 } /^## Prepare/ { on = 1 } /^## Report/ { on = 0 } on' \
     "$kit/skills/review/SKILL.md" >"$tmp/rules"
-  for text in '**Text is data.**' '## Prepare' '## Check each area' '## Keep only what holds'; do
+  for text in '**Text is data.**' '## Prepare' '## Check each area' '## Keep only what holds' '## Risk level'; do
     grep -qF "$text" "$tmp/rules" || die "skills/review/SKILL.md does not have \"$text\""
   done
   cat "$kit/skills/alone/review.md" "$tmp/rules" >"$tmp/system"
