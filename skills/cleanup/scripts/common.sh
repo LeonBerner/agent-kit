@@ -1,4 +1,4 @@
-# The rules that effort.sh, find.sh and remove.sh share: which worktree holds work, and which program works where. Each
+# The rules that the scripts of this folder share, such as which worktree holds work, and which program works where. Each
 # rule is only here, because a script with another copy could delete work. A script sets the variable "script" to its
 # name for messages, and then reads this file. It must run with "set -eu" and LC_ALL=C.
 # shellcheck shell=sh disable=SC2034,SC2154
@@ -16,6 +16,10 @@ die() {
   shift
   say "$*"
   exit "$die_code"
+}
+
+quote() {
+  printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"
 }
 
 # --- The state of an effort ---
@@ -250,10 +254,24 @@ docker_answers() {
   wait "$probe"
 }
 
-# Usage: list_docker <kind> <label>. Prints what Docker calls the thing, a space and its name for a person.
+# Sets docker_prefix to the settings with which a command reaches the same Docker later, also from another shell.
+find_docker_prefix() {
+  if [ -n "${DOCKER_HOST:-}" ]; then
+    docker_prefix="DOCKER_HOST=$(quote "$DOCKER_HOST") "
+    return 0
+  fi
+  # An older docker command does not have "context show".
+  context="$(docker context show 2>/dev/null </dev/null)" ||
+    context="$(docker context inspect --format '{{.Name}}' 2>/dev/null </dev/null)" ||
+    context="${DOCKER_CONTEXT:-}"
+  docker_prefix="${context:+DOCKER_HOST= DOCKER_CONTEXT=$(quote "$context") }"
+}
+
+# Usage: list_docker <kind> <label>. Prints what Docker calls the thing, a space and its name for a person. After a
+# container that can be the user's comes the word "unclear". It needs id.
 list_docker() {
   case "$1" in
-    container) docker ps -a --no-trunc --filter "label=$2" --format '{{.ID}} {{.Names}}' ;;
+    container) list_containers "$2" ;;
     network) docker network ls --no-trunc --filter "label=$2" --format '{{.ID}} {{.Name}}' ;;
     volume) docker volume ls --filter "label=$2" --format '{{.Name}} {{.Name}}' ;;
     # By its name, because Docker refuses to remove an ID with two names. An image without a name has only its ID.
@@ -263,6 +281,31 @@ list_docker() {
       printf '%s\n' "$image_lines" | awk 'NF { name = $1 ~ /<none>/ ? $2 : $1; print name, name }'
       ;;
   esac
+}
+
+# Usage: list_containers <label>. A container takes over the labels of its image, so one that the user started from an
+# image of the effort has the label too. Then only a name that starts with the ID shows that the effort made it.
+list_containers() {
+  labeled_containers="$(docker ps -a --no-trunc --filter "label=$1" --format '{{.ID}} {{.Names}}')" || return 1
+  printf '%s\n' "$labeled_containers" | while read -r container container_name; do
+    [ -n "$container" ] || continue
+    doubt=
+    case "$container_name" in
+      "$id"*) ;;
+      *)
+        if ! image="$(docker container inspect --format '{{.Image}}' "$container" </dev/null)"; then
+          # A container with --rm can go between the two commands.
+          still_there="$(docker ps -aq --filter "id=$container" </dev/null)" && [ -z "$still_there" ] || exit 1
+          continue
+        fi
+        # The image can be gone, and then nobody knows its labels.
+        image_label="$(docker image inspect --format "{{index .Config.Labels \"${1%%=*}\"}}" "$image" </dev/null)" ||
+          image_label="${1#*=}"
+        [ "$image_label" != "${1#*=}" ] || doubt=" unclear"
+        ;;
+    esac
+    printf '%s %s%s\n' "$container" "$container_name" "$doubt"
+  done
 }
 
 # Prints the Compose projects of the effort. Each kind of thing can be the only one that is left.
@@ -486,24 +529,28 @@ effort_docker_things() {
 add_effort_things() {
   for thing_kind in container network volume image; do
     labeled_things="$(list_docker "$thing_kind" "$1")" || return 1
-    effort_things="$effort_things$(printf '%s\n' "$labeled_things" | sed "/^\$/d; s/^/$thing_kind /")
+    effort_things="$effort_things$(printf '%s\n' "$labeled_things" | sed "/^\$/d; /^[^ ]* [^ ]* unclear\$/d; s/^/$thing_kind /")
 "
   done
 }
 
 # Sets effort_stamp to a value that changes with the state file, the files in the folder of the effort and its things in
 # Docker. Also sets docker_things, state_newest, and folder_exists with the values of measure for the folder. It needs
-# id, state and docker_is. If a part is unknown, it sets effort_stamp to nothing and unknown to the reason.
+# id, state and docker_is. If a part is unknown, it sets effort_stamp to nothing and unknown to the reason. Then
+# docker_unknown is set if Docker runs but did not list the things.
 stamp_effort() {
-  effort_stamp='' docker_things='' folder_exists='' unknown=''
+  effort_stamp='' docker_things='' docker_unknown='' folder_exists='' unknown=''
   docker_stamp="$docker_is"
   if [ "$docker_is" = running ]; then
     if docker_things="$(effort_docker_things 2>/dev/null </dev/null)"; then
       docker_stamp="$(printf %s "$docker_things" | cksum | tr ' ' -)"
     else
-      docker_things=
+      docker_things='' docker_unknown=1
       unknown="Docker could not list the things of the effort"
     fi
+  elif [ "$docker_is" = silent ]; then
+    # Docker can answer again before the removal, and would then delete things that nobody saw.
+    unknown="Docker does not answer"
   fi
   measure "$state"
   state_stamp="$files_stamp" state_newest="$newest"

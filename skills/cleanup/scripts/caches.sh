@@ -8,23 +8,20 @@
 # and what gets lost. A tab is between the fields. A cache that does not exist has no line. For Maven, only the default
 # folder counts. The exit code is 0, also if a tool is missing.
 #
-# The command names the path, so that it also cleans the same cache in a shell with other settings.
+# The command names the path or the Docker, so that it also cleans the same cache in a shell with other settings.
 set -eu
 
 export LC_ALL=C
 
+unset CDPATH
+
+scripts="$(cd "$(dirname "$0")" && pwd)"
+script=caches
+# shellcheck source=skills/cleanup/scripts/common.sh
+. "$scripts/common.sh"
+
 # The settings of a project, such as an .npmrc, must not decide which cache counts.
 cd "${HOME:-/}"
-
-tab="$(printf '\t')"
-
-say() {
-  printf 'caches: %s\n' "$*" >&2
-}
-
-quote() {
-  printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"
-}
 
 # Usage: report_folder <name> <path> <command before the path> <command after the path> <note>
 report_folder() {
@@ -97,14 +94,6 @@ kotlin_native() {
     "frees all of it. First stop the Gradle daemons, because they can use it"
 }
 
-# A zombie has ended, but the shell did not ask for the result yet.
-is_alive() {
-  kill -0 "$1" 2>/dev/null || return 1
-  case "$(ps -o stat= -p "$1" 2>/dev/null)" in
-    '' | *Z*) return 1 ;;
-  esac
-}
-
 # Fails if Docker does not answer within 10 seconds.
 docker_sizes() {
   docker system df --format "{{.Type}}$tab{{.Size}}" 2>/dev/null </dev/null &
@@ -138,15 +127,10 @@ docker_build() {
     say "Docker does not give the size of its build cache"
     return 0
   fi
-  where=
-  if [ -n "${DOCKER_HOST:-}" ]; then
-    where="DOCKER_HOST=$(quote "$DOCKER_HOST") "
-  elif [ -n "${DOCKER_CONTEXT:-}" ]; then
-    where="DOCKER_CONTEXT=$(quote "$DOCKER_CONTEXT") "
-  fi
+  find_docker_prefix
   # Without the setting, the command cleans the builder that the user chose, which can have another cache. A filter by
   # age would leave what an effort added today.
-  printf 'docker-build\t-\t%s\t%s\t%s\n' "$size" "${where}DOCKER_BUILDKIT=0 docker builder prune --all --force" \
+  printf 'docker-build\t-\t%s\t%s\t%s\n' "$size" "${docker_prefix}DOCKER_BUILDKIT=0 docker builder prune --all --force" \
     "frees all of it that no running build uses, but layers that an image also uses stay on the disk"
 }
 

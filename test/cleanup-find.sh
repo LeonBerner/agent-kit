@@ -730,6 +730,81 @@ a_worktree_of_an_active_effort_is_not_old() {
   expect old "$trees/of active-2"
 }
 
+the_list_names_the_worktrees_that_go_with_an_effort() {
+  local trees="$work/trees" named
+  begin named
+  add_effort_tree "$trees/goes"
+  add_effort_tree "$trees/used"
+  add_effort_tree "$trees/stays"
+  touch "$trees/stays/draft.txt"
+  add_effort_tree "$trees/locked"
+  git -C "$project" worktree lock "$trees/locked"
+  start "$trees/used" tree-server
+  aged 9 "$project" "$trees" "$XDG_STATE_HOME" "$TMPDIR"
+  # The worktrees have no line, because their project is not in this folder.
+  find_leftovers "$work/elsewhere"
+  expect data "$id"
+  expect_missing "$trees/goes" "its project is not below the folder"
+  named="$(awk -v start="find: the effort $id has these worktrees" '
+    /^  / { if (found) print; next }
+    { found = index($0, start) == 1 }' "$work/err")"
+  [[ "$named" == "  $trees/goes"$'\n'"  $trees/used" ]] || wrong "the list names these worktrees of the effort: '$named'"
+  expect_named "find: the effort $id: its command also stops the programs" "deletes its temporary folder $folder"
+  run_command "$id"
+  [[ ! -e "$trees/goes" && ! -e "$trees/used" ]] || wrong "a named worktree is still there: $(cat "$work/run")"
+  [[ -f "$trees/stays/draft.txt" && -e "$trees/locked" ]] || wrong "a worktree that the list did not name is gone"
+}
+
+a_program_of_an_effort_has_its_own_line() {
+  local in_folder
+  begin logs
+  add_effort_tree "$work/trees/logs"
+  start "$folder" log-server
+  in_folder="$pid"
+  start "$work/trees/logs" tree-server
+  aged 9 "$project" "$work/trees" "$XDG_STATE_HOME" "$TMPDIR"
+  find_leftovers "$work/elsewhere"
+  expect maybe-in-use "$in_folder"
+  expect maybe-in-use "$pid"
+  expect maybe-in-use "$id"
+  # As if the server wrote it, so the effort needs a new list.
+  echo line >"$folder/log"
+  run_command "$id"
+  [[ "$code" != 0 && -s "$folder/log" ]] || wrong "the command did not refuse a new line in the log"
+  expect_runs log-server
+  run_command "$in_folder"
+  wait_until is_gone log-server || wrong "the command did not stop the program: $(cat "$work/run")"
+  expect_runs tree-server
+  find_leftovers "$work/elsewhere"
+  run_command "$id"
+  [[ "$code" == 0 && ! -e "$folder" ]] || wrong "the command did not remove the effort: $(cat "$work/run")"
+}
+
+an_effort_has_no_command_while_docker_is_silent() {
+  begin silent
+  PATH="$root/no-docker:$PATH" find_leftovers "$work/elsewhere"
+  expect_no_command "$id"
+  expect_named "Docker does not answer"
+}
+
+a_volume_with_the_name_unclear_is_named() {
+  mkdir "$work/fake"
+  # The script marks a container that it keeps with the same word.
+  cat >"$work/fake/docker" <<'END'
+#!/bin/sh
+case "$*" in
+  version*) echo 29.0.0 ;;
+  "volume ls --filter label=kit.effort="*) echo "unclear unclear" ;;
+  "volume inspect"*) echo 2026-01-01T00:00:00Z ;;
+esac
+END
+  chmod +x "$work/fake/docker"
+  begin volume
+  PATH="$work/fake:$PATH" find_leftovers "$work/elsewhere"
+  expect data "$id"
+  expect_named "  volume unclear"
+}
+
 # A session has the folder s/<number> with its scratchpad, and -<project>/<session ID> for its background tasks.
 session_a=0a1b2c3d-1111-4111-8111-000000000001
 session_b=0a1b2c3d-1111-4111-8111-000000000002
@@ -1058,6 +1133,36 @@ the_command_for_an_effort_refuses_a_change_in_docker() {
   ! docker_exists volume "$unchanged-volume" || wrong "the volume of the effort that did not change is still there"
 }
 
+containers_that_no_effort_shows_have_a_line() {
+  local label=(--label "kit.test=$tag") image own="own-$tag" name
+  need_base
+  begin "$tag-image"
+  image="$id-app:test"
+  sample create "${label[@]}" --name "source-$tag" "$base" true
+  sample commit --change "LABEL kit.test=$tag kit.effort=$id" "source-$tag" "$image"
+  sample rm "source-$tag"
+  sample run -d "${label[@]}" --name "$id-server" "$image" sleep 600
+  sample run -d "${label[@]}" --name "$own" "$image" sleep 600
+  PATH="$root/guard:$PATH" find_leftovers "$work/elsewhere"
+  expect maybe-in-use "$own"
+  expect_missing "$id-server" "the notes on the effort show it"
+  expect_named "  container $id-server ("
+  ! grep -qF "  container $own" "$work/err" || wrong "the notes on the effort name a container that it keeps"
+
+  # Docker fails only for the networks, so the things of the effort are unknown.
+  mkdir "$work/no-networks"
+  cat >"$work/no-networks/docker" <<END
+#!/bin/sh
+[ "\$1" != network ] || exit 1
+exec "$root/guard/docker" "\$@"
+END
+  chmod +x "$work/no-networks/docker"
+  PATH="$work/no-networks:$PATH" find_leftovers "$work/elsewhere"
+  for name in "$own" "$id-server"; do expect maybe-in-use "$name"; done
+  expect data "$id"
+  expect_no_command "$id"
+}
+
 # --- Run ---
 
 # Usage: run <test>. Gives the test its own folder, project, efforts and temporary folder of sessions.
@@ -1097,6 +1202,10 @@ tests=(
   efforts_are_grouped_by_age_and_work
   the_command_for_an_effort_refuses_newer_files
   a_worktree_of_an_active_effort_is_not_old
+  the_list_names_the_worktrees_that_go_with_an_effort
+  a_program_of_an_effort_has_its_own_line
+  an_effort_has_no_command_while_docker_is_silent
+  a_volume_with_the_name_unclear_is_named
   temporary_folders_of_sessions_hold_data
   both_folders_of_the_present_session_are_left_out
   programs_are_maybe_in_use
@@ -1128,6 +1237,7 @@ elif "$docker" version --format '{{.Server.Version}}' >/dev/null 2>&1; then
   docker_runs=1
   run things_in_docker_are_never_old
   run the_command_for_an_effort_refuses_a_change_in_docker
+  run containers_that_no_effort_shows_have_a_line
 else
   echo "not tested: the things in Docker, because Docker does not run"
 fi

@@ -45,11 +45,16 @@ gets lost.
 
 - **What gets lost:** take it from the notes, and name the files and the commits. If the notes say nothing about a thing,
   say what its kind can hold. Do not guess that it is worthless.
+- **Efforts:** the command for an effort also removes the worktrees and the things in Docker that the notes name under it.
+  Name each one in "What gets lost" of the effort. If a worktree or an image has a line of its own, add its number, such as
+  "also removes 4". If it has none, give the full path or the name. The command also stops the programs of the effort and
+  deletes its temporary folder, so say this too, with the path from the notes.
 - **Programs:** the name is only the process ID, so add the program and its folder from the notes. If other sessions can
   use it, say so.
 - **Temporary folders of sessions:** one line can hold many. Say that an open session can still use its folder, and that
   you can show the folders of a line.
-- **By hand:** you cannot remove a line with this remark. Say that the user must do it, and why.
+- **By hand:** you cannot remove a line with this remark. Say that the user must do it, and why. But if an effort has no
+  command because Docker does not answer, the user can start Docker and ask for a new list.
 - **Caches:** repeat the warnings from the notes, such as the builds in the Maven cache that nobody can download again.
 
 After the tables, say:
@@ -58,7 +63,8 @@ After the tables, say:
 - the state of the machine for attacks with its name and its age, if it is in use. This command does not remove it.
 - what the list could not show, such as Docker if it does not run.
 - which folder you searched for worktrees and programs. For more projects, the user can run `/kit:cleanup <folder>` with a
-  folder that holds them. Efforts, temporary folders of sessions, Docker and caches are always from the whole machine.
+  folder that holds them. Efforts with their programs, temporary folders of sessions, Docker and caches are always from the
+  whole machine.
 
 Then ask for the numbers, and stop. Do not use a form with a few options, because it cannot hold the list.
 
@@ -70,6 +76,9 @@ Then ask for the numbers, and stop. Do not use a form with a few options, becaus
 - Without numbers, the answer must name lines or a whole table, such as "the old ones". If it leaves the choice to you, such
   as "yes", "all" or "what is safe", remove nothing, and ask which numbers.
 - If the user asks you which ones in another group can go, give facts about them, but do not recommend one.
+- If the user chooses an effort in which a program works, say that the program must stop first, and that the effort then
+  needs a new list. A log that the program writes changes the effort, and the script then skips it. Ask if you may stop the
+  program, with its number. After that, start again at "Look".
 - If the user chooses a cache with a step that must come first, such as `gradle --stop`, tell the user before you
   continue. The step also stops the builds of other sessions, so do not run it without a yes.
 
@@ -89,7 +98,8 @@ another command or with `--force`. Give the reason, and let the user decide. For
 
 ## 5. Report
 
-- What is gone, what stopped, and what stayed with the reason. For an effort, also name each thing that it kept.
+- What is gone, what stopped, and what stayed with the reason. For an effort, also name each worktree and
+  each thing in Docker that went with it, and each thing that it kept.
 - The space that came free. The script gives the sum of the sizes, so it can be too high: images share parts, and a
   worktree can be in the list again as a part of an effort.
 - If something in Docker went on a Mac: Docker runs in a virtual machine there, and it may not give the space back to the

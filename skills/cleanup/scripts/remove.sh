@@ -6,7 +6,8 @@
 #   worktree, session  all files, and for a worktree also what git would lose
 #   effort             its state file, the files in its folder, and its containers, volumes, networks and images. It cannot
 #                      see new data in a volume or in a container that ran all the time, a new program, or a change in a
-#                      worktree. "effort.sh remove" has its own rules for programs and worktrees.
+#                      worktree. "effort.sh remove" has its own rules for programs and worktrees. If Docker does not
+#                      answer, the effort stays.
 #   program            when it started
 #   volume             that it is the same one and that no container uses it, but not the data in it
 #   image              that its name still belongs to the same image
