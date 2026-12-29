@@ -33,8 +33,9 @@ opinions on how coding agents work. Codex and OpenCode support comes later.
   message must say how to fix the problem.
 - **Few dependencies.** A hook or a script needs only a POSIX shell, git and the standard Unix tools. Do
   not add Python, Node, `jq` or a package. If a check needs a parser, look for a simpler check first.
-  There are two exceptions. `skills/review/scripts/attack-box.sh` also needs Colima, the Docker command and `nc`. And a
-  script can use a tool that it cleans up after, such as Docker. If the tool is missing, the script skips it.
+  There are three exceptions. `skills/review/scripts/attack-box.sh` also needs Colima, the Docker command and `nc`. The
+  scripts in `skills/alone/scripts/` also need `gh` and `claude`. And a script can use a tool that it cleans up after,
+  such as Docker. If the tool is missing, the script skips it.
 - **Always-on text.** `hooks/rules.md` costs context in every session. Prefer a skill.
 - **No symlinks in `skills/` or `agents/`.** Codex drops them without an error. If two skills need the
   same text, put a real file in `shared/` and refer to `../../shared/<file>`.
