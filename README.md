@@ -133,8 +133,8 @@ Add the variable to `.claude/settings.json` in the project, then start a new ses
 The checks cover only the commands that Claude runs. The title check runs after the commit.
 
 The check for the default branch is a help against a mistake, and not a border. For example, it does not see a commit in
-a folder from a variable, such as `cd "$DIR"`, a commit that a script makes, or `git push origin HEAD:main`. To protect
-the branch, turn on branch protection on the git host, such as
+a folder from a variable, such as `cd "$DIR"`, a commit after a heredoc or in an `if`, a commit that a script makes, or
+`git push origin HEAD:main`. To protect the branch, turn on branch protection on the git host, such as
 [on GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches).
 
 ## Choose what the attacker does

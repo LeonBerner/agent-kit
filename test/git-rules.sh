@@ -101,11 +101,23 @@ expect 0 branch "git switch main && git co -b x && git commit -m x"
 expect 0 branch "git switch main && gh pr checkout 5 && git commit -m x"
 expect 0 branch "git checkout --detach main && git commit -m x"
 expect 0 branch "if false; then git switch main; fi; git commit -m x"
+expect 0 branch "git switch main\nif true; then git switch x; else git switch -c x; fi\ngit commit -m x"
+mkdir docs
+git branch docs
+expect 0 branch "git switch main && git pull && git switch docs && git commit -m x"
+rmdir docs
 expect 0 branch "git commit -m x && git switch main"
 expect 0 branch "git -C '../my repo' switch main && git commit -m x"
 git switch -q main
 expect 2 branch "git commit -m x && git switch -c x"
 expect 2 branch "git switch -c x && git switch main && git commit -m x"
+# A quote in a comment, and a "#" in quotes.
+expect 0 branch "# Let's branch first\ngit switch -c x\n# Don't add all\ngit add a\ngit commit -m \\\"feat: a\\\""
+expect 0 branch "# Don't use main\ngit switch -c x\ngit add 'a b.ts'\ngit commit -m \\\"feat: a\\\""
+expect 0 branch "git status # Don't\n\n  # it's\ngit switch -c x # it's\ngit add 'a b.ts'\ngit commit -m x"
+expect 0 branch "git switch -c x; git commit -m \\\"feat: a\n\n# Don't\\\"; git add 'b c'; git commit -m y"
+expect 2 branch "git add 'a#b' && git commit -m \\\"feat: a\n# it's\\\" && git push"
+expect 2 branch "echo \\\"a\n# b\\\" 'c'; git commit -m x"
 expect 0 branch "git switch work && git commit -m x"
 expect 0 branch "git fetch && git checkout new && git commit -m x"
 git merge -q other

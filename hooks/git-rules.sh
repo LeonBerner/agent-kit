@@ -16,18 +16,21 @@ check="check_$1"
 tab="$(printf '\t')"
 escape="$(printf '\001')"
 end="$(printf '\002')"
+newline="$(printf '\003')"
 
 # Prints a line for each simple command, with tabs between its words. A text in quotes that is not a plain word becomes
 # "$". A heredoc is dropped with all that follows, because its text is not a command.
 simple_commands() {
   printf '%s\n' "$input" | LC_ALL=C sed -nE 's/.*"command": *"(([^"\\]|\\.)*)".*/\1/p' |
-    LC_ALL=C sed -E -e "s/\\\\\\\\/$escape/g" -e 's/\\"/"/g' -e 's/\\n/;/g' -e "s/\\\\t/$tab/g" \
+    LC_ALL=C sed -E -e "s/\\\\\\\\/$escape/g" -e 's/\\"/"/g' -e "s/\\\\n/$newline/g" -e "s/^/$newline/" -e "s/\\\\t/$tab/g" \
       -e 's/<<.*//' -e 's/[0-9]*>&[0-9-]//g' -e 's/&>/>/g' |
-    # Each token gets a line of its own, so that sed can change the tokens in quotes in another way.
-    LC_ALL=C grep -aoE "\"([^\"$escape]|$escape.)*\"|'[^']*'|$escape.|[;&|]+|[()]|[^\"'$escape;&|()]+|." |
-    LC_ALL=C sed -E -e "/^[\"'].*[;&|\$\`]/s/.*/\$/" \
+    # Each token gets a line of its own, so that a quote in a comment, or a "#" in quotes, has no meaning.
+    LC_ALL=C grep -aoE "\"([^\"$escape]|$escape.)*\"|'[^']*'|$escape.|[;&|]+|[()]|\
+${newline}[ $tab]*(#[^$newline]*)?|[ $tab]+(#[^$newline]*)?|[^\"'$escape$newline;&|() $tab]+|[0-9]*>+[ $tab]*[^\"'$newline;&|() $tab]+|." |
+    LC_ALL=C sed -E -e "/^[\"'].*[$newline;&|\$\`]/s/.*/\$/" \
+      -e "s/^$newline.*/$end/" -e "s/^[ $tab]+#.*/$end/" \
       -e "/^[^\"'$escape]/s/[0-9]*>+[ $tab]*[^ $tab]*//g" -e "/^[^\"'$escape]/s/ /$tab/g" \
-      -e "s/^[;&|]+\$/$end/" -e "s/^[()]\$/$end&$end/" -e "s/^$escape;/$tab/" \
+      -e "s/^[;&|]+\$/$end/" -e "s/^[()]\$/$end&$end/" -e "s/^$escape$newline/$tab/" \
       -e 's/^"(.*)"$/\1/' -e "s/^'(.*)'\$/\\1/" -e "s/$escape(.)/\\1/g" |
     tr -d '\n' | tr '\002' '\n'
   echo
@@ -53,8 +56,10 @@ enter() {
   cd "$start" && [ "$where" != '$' ] && cd "$where" 2>/dev/null
 }
 
-# Reads the words after "git switch" or "git checkout".
+# Reads the words after "git".
 note_switch() {
+  command="$1"
+  shift
   target=
   while [ $# != 0 ]; do
     case "$1" in
@@ -63,8 +68,8 @@ note_switch() {
       -p | --patch) return 0 ;;
       --) [ $# = 1 ] || return 0 ;;
       -*) ;;
-      # With a second word, or with the name of a file, it restores files.
-      *) [ -z "$target" ] && ! (enter && [ -e "$1" ]) && target="$1" || return 0 ;;
+      # With a second word, or with the name of a file, checkout restores files.
+      *) [ -z "$target" ] && ! ([ "$command" != switch ] && enter && [ -e "$1" ]) && target="$1" || return 0 ;;
     esac
     shift
   done
@@ -143,14 +148,16 @@ while IFS= read -r line <&3; do
     ")  ") folder="$outer" ;;
     cd\ *) go "${2:-"~"}" && folder="$where" ;;
     "gh pr create" | "gh pr edit") "$check" pr ;;
-    "gh pr checkout") note_switch - ;;
+    "gh pr checkout") note_switch switch - ;;
+    # This switch depends on a condition.
+    *\ git\ switch | *\ git\ checkout) note_switch switch - ;;
     git\ *)
       shift
       while case "${1:-}" in -C) go "${2:-}" ;; -c) ;; *) false ;; esac do shift ${2+2}; done
       case "${1:-}" in
         commit) "$check" commit ;;
-        switch | checkout | co) shift && note_switch "$@" ;;
-        init) note_switch - ;;
+        switch | checkout | co) note_switch "$@" ;;
+        init) note_switch switch - ;;
       esac
       ;;
   esac
