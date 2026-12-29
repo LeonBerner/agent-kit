@@ -1,6 +1,6 @@
 ---
 name: tests
-description: The user's rules for tests, on which tests to write, which to leave out, and how long a suite can take. Use when you write, change or review tests, or when a suite is slow.
+description: The user's rules for tests, on which tests to write, which to leave out, and how long a suite can take. Use when you write, change or review tests, when a suite is slow, or when the user asks to clean up a suite.
 ---
 
 # Tests
@@ -39,3 +39,27 @@ If you add tests, run the suite before your first change and again at the end. R
 
 - the time before and after, and the slowest tests
 - a suite that is over its limit, and each test that sleeps, also if you did not write it
+- each test that you read and that "Leave out" names, also if you did not write it. Leave the test as it is.
+
+## Clean up
+
+Clean up a suite only when the user asks for it.
+
+1. Start a `test-writer` with the request of the user, and say that it only proposes and changes no file. It runs the
+   suite, reads the tests and the code that they cover, and returns this table:
+
+   | # | Test | Change | Reason | Saves | What still covers the behavior |
+   | --- | --- | --- | --- | --- | --- |
+   | 1 | the name and the file | delete, merge or speed up | why it does not earn its place, or why it is slow | seconds | the name of the test, or "nothing" |
+
+2. Show the user the table, and ask which lines to do. Then stop and wait. The request for a cleanup does not approve a
+   line.
+3. Create a branch for the cleanup alone, from the default branch. If you are on another branch, or if there is
+   uncommitted work, use a new git worktree, and leave that work as it is. If a test in an approved line, or the test that
+   still covers it, is not on the default branch, skip the line and tell the user.
+4. Give a new `test-writer` the approved lines, word for word. It makes only those changes, in test files only.
+5. Compare the diff with the approved lines, and run the suite. The cleanup gets a pull request of its own, as the
+   `commit` skill says.
+
+If a change needs other code than tests, such as a clock that a test can control, it is a task of its own. Report it
+below the table.
