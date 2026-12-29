@@ -9,7 +9,9 @@
   one can lose the line of another, and `remove` then never sees that worktree.
 - **Worktrees:** run `effort.sh worktree <ID> <absolute path>` before you make one, and
   `effort.sh made <ID> <absolute path>` right after. Do this also if a script of the project makes it. Do not remove it
-  yourself.
+  yourself. Make it in the place that the project documents, or else as the new folder `<project folder>-<ID>-<word>`
+  beside the project folder. Never make a worktree or a clone in the temporary folder of the effort, because a
+  permission rule can allow each edit there without a question.
 - **Agents:** give the ID and the temporary folder to each `implementer` and `test-writer`, also for a fix, in each
   permission mode.
 - **You:** follow the rules for temporary files, Docker and programs in `agents/implementer.md` yourself.

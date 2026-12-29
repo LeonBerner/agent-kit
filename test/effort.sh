@@ -511,6 +511,27 @@ expect_notes() {
   [[ "$(LC_ALL=C sort <<<"$out")" == "$expected" ]] || wrong "$what: the notes are '$out', not '$expected'"
 }
 
+resume_refuses_a_folder_of_somebody_else() {
+  begin foreign || return 0
+  local before
+  rmdir "$folder"
+  ln -s "$work/elsewhere" "$folder"
+  before="$(cat "$state")"
+  effort resume "$id"
+  expect_code 1 "resume with a link at the path of the folder"
+  expect_named "$folder"
+  [[ "$(cat "$state")" == "$before" && -L "$folder" ]] || wrong "resume with a link changed something"
+  # The test cannot make a folder of another user, so the state file names one of root.
+  [[ "$(id -u)" != 0 ]] || return 0
+  sed "s#^folder$tab.*#folder$tab/usr#" "$state" >"$work/state"
+  cat "$work/state" >"$state"
+  before="$(cat "$state")"
+  effort resume "$id"
+  expect_code 1 "resume with the folder of another user"
+  expect_named /usr
+  [[ "$(cat "$state")" == "$before" ]] || wrong "resume with the folder of another user changed the state file"
+}
+
 a_note_replaces_only_the_one_with_the_same_key() {
   begin notes || return 0
   local value='  a\tb & c/d  "e" %s * é '
@@ -1398,6 +1419,7 @@ tests=(
   wrong_arguments_change_nothing
   an_unknown_id_is_refused
   resume_continues_an_effort
+  resume_refuses_a_folder_of_somebody_else
   a_note_replaces_only_the_one_with_the_same_key
   a_note_with_a_wrong_key_or_value_is_refused
   notes_change_nothing_of_the_effort_and_stay_after_it
