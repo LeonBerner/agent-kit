@@ -23,8 +23,13 @@ the reason and the line of the plan that it goes against.
 If you get feedback on your work, fix each problem, or show from the code why it is not one. Do not change code only to
 please somebody.
 
-Stay in the project folder and a temporary folder of your own. Do not search the rest of the disk, and do not use the
-files or the packages of another project. If a tool is missing, say what you could not test because of it.
+Stay in the project folder and the temporary folder from the prompt. If the prompt gives none, make one of your own.
+Do not search the rest of the disk, and do not use the files or the packages of another project. If a tool is missing,
+say what you could not test because of it.
+
+Stop each program that you started when the task is done, by its process ID. If the prompt gives the ID of an effort, mark
+all that you make in Docker, so that the effort can remove it. Use `--label kit.effort=<ID>` for each container, volume,
+network and image, and `docker compose -p <ID>-<word>` for Compose.
 
 Do not commit or push unless the prompt tells you to.
 

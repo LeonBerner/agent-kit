@@ -1,6 +1,6 @@
 ---
 name: lead
-allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attacker-mode.sh")
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attacker-mode.sh"), Bash(sh "${CLAUDE_PLUGIN_ROOT}/skills/cleanup/scripts/effort.sh" *)
 disable-model-invocation: true
 description: Lead an epic, an approved plan or a set of issues to the end, with an implementer for each task and an independent reviewer where a mistake would matter. Use when the user asks to build a whole plan, epic or list of issues, not one single change.
 ---
@@ -26,11 +26,16 @@ Run this skill in the main conversation, because it asks the user questions and 
    - push and open pull requests
    - merge. Without a clear yes, a person merges. A general yes does not cover a task that a person must read closely, as
      the `plan` skill defines it. That task waits for the person, also if the plan does not mark it.
+7. Begin the effort, as "What the effort leaves on the machine" says, unless you resumed it.
 
 ## Resume
 
 An earlier session can stop in the middle of a task. Compare the status in the home of the plan with `git status`, the
 branches, the worktrees, the log and the pull requests. If they disagree, trust git, and correct the status.
+
+Take the ID of the effort from the home of the plan. If it is not there, `effort.sh list` prints the ID, the status and the
+project folder of each effort on this machine. Run `effort.sh resume <ID>` if the effort did not reach "The end", also if
+its status is `kept`. In all other cases, more work needs a new effort.
 
 - Continue a branch that has work, also uncommitted work. Do not start the task again.
 - For each task that you continue, look for a note or a snapshot of a test writer beside the branch, before you start an
@@ -96,13 +101,13 @@ has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do noth
 
 1. **Start.** Create a branch from the base branch. If the task depends on a task that is not merged, branch from
    that task's branch. Put the number of the task or the issue in the name of the branch. Note the commit that you start
-   from, and set the status to "in progress".
+   from, and set the status to "in progress". Write the ID of the effort beside the branch, but not its folder.
 2. **Write the tests first, if the task needs it.** The `plan` skill says which tasks get a test writer. Decide it from the
    task, also if the plan does not mark it. Follow "The tests of a test writer".
-3. **Build.** Start a new `implementer` with the task, the folder to work in, and the path of the plan. With issues, give it
-   the full text of the issue and of the epic, because the epic holds the decisions and the facts. Do not add your own
-   ideas about the design. If a test writer worked on the task, add the list of its test files, and say that they must
-   not change.
+3. **Build.** Start a new `implementer` with the task, the folder to work in, the ID and the temporary folder of the
+   effort, and the path of the plan. With issues, give it the full text of the issue and of the epic, because the epic
+   holds the decisions and the facts. Do not add your own ideas about the design. If a test writer worked on the task,
+   add the list of its test files, and say that they must not change.
 4. **Check.** Run the project's checks yourself, and read the list of changed files. A report is not proof. If a test
    writer worked on the task, compare its tests with the snapshot, and run them.
 5. **Review, if the change needs it.** Decide once, when the task is complete and just before its commit and pull request.
@@ -230,14 +235,33 @@ Never make a task pass by a weaker test, a smaller requirement or a skipped chec
 ## Work in parallel only when it is safe
 
 Work on one task at a time by default. Run up to three at the same time if they do not depend on each other and do
-not change the same files. Give each one its own git worktree. Remove a worktree only after its work is committed.
+not change the same files. Give each one its own git worktree, and note it as the next section says.
+
+## What the effort leaves on the machine
+
+`effort.sh` is `sh "${CLAUDE_PLUGIN_ROOT}/skills/cleanup/scripts/effort.sh"`. Write it out in full, as a command of its own,
+because the permission covers only this form. It removes at the end what carries the ID of the effort, and nothing else. So
+mark each thing when you make it:
+
+- **Begin:** `effort.sh begin <name> <project folder>` prints the ID and the temporary folder of the effort. The name has
+  only `a-z`, `0-9` and `-`, and at most 30 characters.
+- **Worktrees:** run `effort.sh worktree <ID> <absolute path>` before you make one, and `effort.sh made <ID> <absolute path>`
+  right after. Do this also if a script of the project makes it. Do not remove it yourself.
+- **Agents:** give the ID and the temporary folder to each `implementer` and `test-writer`, also for a fix. An agent can
+  write to this folder without a permission question only in auto mode, or if permission checks are off. In another mode,
+  give it the temporary folder of your session instead, if you have one.
+- **You:** follow the rules for temporary files, Docker and programs in `../../agents/implementer.md` yourself.
+
+At "The end", and when the user stops the effort, stop the agents that still run. Then run `effort.sh remove <ID>` from the
+project folder, without a question. If it keeps something, do not remove that in another way.
 
 ## The end
 
 The epic is done when each task is finished, or is stopped with a question that only the user can answer. Before
 you say that it is done:
 
-1. Put the branches together, and run all checks on the result.
+1. Put the branches together on a new branch, and run all checks on the result. A commit without a branch keeps its
+   worktree on the machine.
 2. If there was more than one task, start a new `reviewer` for the whole diff against all requirements. It looks for what no single task shows, such
    as a requirement that fell between two tasks. If the mode is not `off`, give it the
    sentence about "To prove" too. Start an attacker here only if this review adds a line there.
@@ -251,8 +275,10 @@ you say that it is done:
    give each finding that needs other changes to one new `implementer`, with the list of the test files that must not
    change. Check the fix as in steps 4 and 6. If it changes login, permissions, or input that an attacker controls, also do
    step 5, with its `reviewer` and its attacker.
+5. Switch the project folder back to the branch that it was on. Then clean up, as "What the effort leaves on the machine"
+   says.
 
-Then report:
+Then report. If the user stopped the effort, give at least the state of each task, "Cleaned up", "Kept" and "Caches":
 
 - **Done:** a numbered list of the tasks, with the branch or pull request and the order to merge them. The user can then
   answer "accept 1 and 3, change 2".
@@ -267,3 +293,10 @@ Then report:
 - **Left:** the improvements that you skipped, and what nobody tested.
 - **To learn:** each mistake that came back, or that a review found late, with the check or the rule that would prevent it.
   Prefer a check. Propose it, and do not add it yourself.
+- **Cleaned up:** what `effort.sh remove` removed.
+- **Kept:** each thing that it kept, with the reason and the files that it names. Add the temporary folder of the session,
+  if an agent used it. If the project uses Gradle and `pgrep -f '[G]radleDaemon'` finds a daemon, name it too, and say that
+  `gradle --stop` also stops the daemons of other sessions.
+- **Caches:** a table with each shared cache, also one that did not grow: its size and its growth in MB or GB, the command
+  word for word, and its note. A line of `remove` has the name, the KB at the start, the KB now and the command. Say that
+  other sessions can be the cause of a part of the growth. Run such a command only after a yes.

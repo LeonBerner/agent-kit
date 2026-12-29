@@ -29,8 +29,12 @@ You cannot ask the user. Stop and report the question with your recommendation, 
 If you hear that a test is wrong, compare it with the task and the requirements. Correct the test, or show from them why
 it is right. Do not make a test weaker so that the code passes.
 
-Stay in the project folder and a temporary folder of your own. Do not search the rest of the disk, and do not use the
-files or the packages of another project. Do not commit or push.
+Stay in the project folder and the temporary folder from the prompt. If the prompt gives none, make one of your own.
+Do not search the rest of the disk, and do not use the files or the packages of another project. Do not commit or push.
+
+Stop each program that you started when the task is done, by its process ID. If the prompt gives the ID of an effort, mark
+all that you make in Docker, so that the effort can remove it. Use `--label kit.effort=<ID>` for each container, volume,
+network and image, and `docker compose -p <ID>-<word>` for Compose.
 
 Report in this form:
 
