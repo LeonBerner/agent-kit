@@ -2,16 +2,24 @@
 # Removes one leftover that find.sh listed. It refuses if the leftover is not the same any more, because somebody can use
 # it again after the list. The last argument is what find.sh saw, so take the whole command from the list.
 #
-# For a volume, it only checks that it is the same volume and that no container uses it. It cannot see if the data in the
-# volume changed after the list.
+# What it compares:
+#   worktree, session  all files, and for a worktree also what git would lose
+#   effort             its state file, the files in its folder, and its containers, volumes, networks and images. It cannot
+#                      see new data in a volume or in a container that ran all the time, a new program, or a change in a
+#                      worktree. "effort.sh remove" has its own rules for programs and worktrees.
+#   program            when it started
+#   volume             that it is the same one and that no container uses it, but not the data in it
+#   image              that its name still belongs to the same image
+# It cannot see a change that comes between its check and the removal.
 #
 #   remove.sh worktree <path> <losses and files>        removes a worktree, and keeps its branch
 #   remove.sh session <path> <files>                    deletes the temporary folder of a session
+#   remove.sh effort <ID> <state, things and files>     runs "effort.sh remove", which can still keep a part
 #   remove.sh program <process ID> <start>              tells a program to end
 #   remove.sh volume <name> <creation>                  removes a Docker volume that no container uses
 #   remove.sh image <name> <ID>                         removes a Docker image that no container uses
 #
-# Exit codes: 0 it is removed. 1 it is not, and stderr says why. 2 wrong arguments.
+# Exit codes: 0 it is removed, or "effort.sh remove" ran. 1 it is not, and stderr says why. 2 wrong arguments.
 set -eu
 
 export LC_ALL=C
@@ -72,6 +80,22 @@ session() {
   rm -rf "$1"
 }
 
+effort() {
+  case "$1" in
+    *[!a-z0-9-]*) die 2 "'$1' is not the ID of an effort" ;;
+    kit-*) ;;
+    *) die 2 "'$1' is not the ID of an effort" ;;
+  esac
+  id="$1"
+  state="$states/$id"
+  [ -f "$state" ] || die 1 "no effort has the ID '$id'"
+  find_docker
+  stamp_effort
+  [ -z "$unknown" ] || die 1 "the effort $id stays, because $unknown"
+  [ "$effort_stamp" = "$2" ] || refuse_changed "the effort $id"
+  sh "$scripts/effort.sh" remove "$id"
+}
+
 program() {
   case "$1" in
     '' | *[!0-9]*) die 2 "'$1' is not a process ID" ;;
@@ -94,14 +118,14 @@ image() {
 }
 
 case "${1:-} $#" in
-  "worktree 3" | "session 3" | "program 3" | "volume 3" | "image 3")
+  "worktree 3" | "session 3" | "effort 3" | "program 3" | "volume 3" | "image 3")
     if [ -z "$2" ] || [ -z "$3" ]; then die 2 "an argument is empty"; fi
     # This script must not count as a program that works in the folder.
     cd /
     "$@"
     ;;
   *)
-    sed -n 's/^#   //p' "$0" >&2
+    sed -n 's/^#   \(remove\.sh\)/\1/p' "$0" >&2
     exit 2
     ;;
 esac

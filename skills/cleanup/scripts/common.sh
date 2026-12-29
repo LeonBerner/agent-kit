@@ -250,6 +250,44 @@ docker_answers() {
   wait "$probe"
 }
 
+# Usage: list_docker <kind> <label>. Prints what Docker calls the thing, a space and its name for a person.
+list_docker() {
+  case "$1" in
+    container) docker ps -a --no-trunc --filter "label=$2" --format '{{.ID}} {{.Names}}' ;;
+    network) docker network ls --no-trunc --filter "label=$2" --format '{{.ID}} {{.Name}}' ;;
+    volume) docker volume ls --filter "label=$2" --format '{{.Name}} {{.Name}}' ;;
+    # By its name, because Docker refuses to remove an ID with two names. An image without a name has only its ID.
+    image)
+      image_lines="$(docker image ls --no-trunc --filter "label=$2" --format '{{.Repository}}:{{.Tag}} {{.ID}}')" ||
+        return 1
+      printf '%s\n' "$image_lines" | awk 'NF { name = $1 ~ /<none>/ ? $2 : $1; print name, name }'
+      ;;
+  esac
+}
+
+# Prints the Compose projects of the effort. Each kind of thing can be the only one that is left.
+list_compose_projects() {
+  label=com.docker.compose.project
+  format="{{.Label \"$label\"}}"
+  projects="$(docker ps -a --filter "label=$label" --format "$format" &&
+    docker volume ls --filter "label=$label" --format "$format" &&
+    docker network ls --filter "label=$label" --format "$format")" || return 1
+  image_ids="$(docker image ls -q --no-trunc --filter "label=$label")" || return 1
+  if [ -n "$image_ids" ]; then
+    # shellcheck disable=SC2086
+    projects="$projects
+$(docker image inspect --format "{{index .Config.Labels \"$label\"}}" $image_ids)" || return 1
+  fi
+  printf '%s\n' "$projects" | awk -v id="$id" 'index($0, id) == 1' | sort -u
+}
+
+# Prints the images whose name starts with the ID. The old builder of Docker can leave out the label of Compose, but the
+# name of the image starts with the project.
+list_named_images() {
+  named_images="$(docker image ls --format '{{.Repository}}:{{.Tag}}')" || return 1
+  printf '%s\n' "$named_images" | awk -v id="$id" 'index($0, id) == 1 && !/<none>/'
+}
+
 # --- Git ---
 
 # A hook of git sets variables that would send each git command to another repo.
@@ -412,6 +450,79 @@ is_session_folder() {
     -*/$hex4$hex4-$hex4-$hex4-$hex4-$hex4$hex4$hex4) return 0 ;;
   esac
   return 1
+}
+
+# Sets docker_is to none without the docker command, to silent if Docker does not answer, or to running.
+find_docker() {
+  docker_is=none
+  command -v docker >/dev/null || return 0
+  docker_is=silent
+  ! docker_answers || docker_is=running
+}
+
+# Prints the kind and the name of each thing in Docker that "effort.sh remove" would delete, and what changes if the
+# thing is another one or a container ran again. Fails if one of them is unknown.
+effort_docker_things() {
+  effort_projects="$(list_compose_projects)" || return 1
+  effort_things=
+  for effort_label in $effort_projects; do
+    add_effort_things "com.docker.compose.project=$effort_label" || return 1
+  done
+  add_effort_things "kit.effort=$id" || return 1
+  named_things="$(list_named_images)" || return 1
+  effort_things="$effort_things$(printf '%s\n' "$named_things" | sed '/^$/d; s/.*/image & &/')"
+  printf '%s\n' "$effort_things" | sed '/^$/d' | sort -u | while read -r thing_kind thing thing_name; do
+    case "$thing_kind" in
+      container) thing_format='{{.Id}} {{.State.Status}} {{.State.StartedAt}} {{.State.FinishedAt}}' ;;
+      volume) thing_format='{{.CreatedAt}}' ;;
+      *) thing_format='{{.Id}}' ;;
+    esac
+    thing_state="$(docker "$thing_kind" inspect --format "$thing_format" "$thing" </dev/null)" || exit 1
+    printf '%s %s %s\n' "$thing_kind" "$thing_name" "$thing_state"
+  done
+}
+
+# Usage: add_effort_things <label>
+add_effort_things() {
+  for thing_kind in container network volume image; do
+    labeled_things="$(list_docker "$thing_kind" "$1")" || return 1
+    effort_things="$effort_things$(printf '%s\n' "$labeled_things" | sed "/^\$/d; s/^/$thing_kind /")
+"
+  done
+}
+
+# Sets effort_stamp to a value that changes with the state file, the files in the folder of the effort and its things in
+# Docker. Also sets docker_things, state_newest, and folder_exists with the values of measure for the folder. It needs
+# id, state and docker_is. If a part is unknown, it sets effort_stamp to nothing and unknown to the reason.
+stamp_effort() {
+  effort_stamp='' docker_things='' folder_exists='' unknown=''
+  docker_stamp="$docker_is"
+  if [ "$docker_is" = running ]; then
+    if docker_things="$(effort_docker_things 2>/dev/null </dev/null)"; then
+      docker_stamp="$(printf %s "$docker_things" | cksum | tr ' ' -)"
+    else
+      docker_things=
+      unknown="Docker could not list the things of the effort"
+    fi
+  fi
+  measure "$state"
+  state_stamp="$files_stamp" state_newest="$newest"
+  folder="$(values folder "$state")"
+  folder_stamp=gone
+  case "$folder" in
+    /*"/$id")
+      if [ -d "$folder" ] && [ ! -L "$folder" ]; then
+        folder_exists=1
+        measure "$folder"
+        folder_stamp="$files_stamp"
+        [ -n "$complete" ] || unknown="${unknown:+$unknown, }a part of $folder could not be read"
+      elif [ -e "$folder" ] || [ -L "$folder" ]; then
+        folder_stamp=other
+      fi
+      ;;
+    *) unknown="${unknown:+$unknown, }the state file does not have the right folder" ;;
+  esac
+  [ -n "$unknown" ] || effort_stamp="$state_stamp.$docker_stamp.$folder_stamp"
 }
 
 # Prints when a program started, because the system can give its process ID to another one later.

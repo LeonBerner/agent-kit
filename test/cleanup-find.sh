@@ -244,7 +244,7 @@ check_lines() {
     NF != 6 { print "it does not have 6 fields: " $0; next }
     $1 !~ /^(old|data|maybe-in-use|age-unknown|cache)$/ { print "unknown group: " $0 }
     $2 == "" || $5 == "" || $6 == "" { print "an empty field: " $0 }
-    $3 !~ /^([0-9]+|-)$/ || $4 !~ /^([0-9]+|-)$/ { print "the size or the age is not a number: " $0 }
+    $3 !~ /^(0|[1-9][0-9]*|-)$/ || $4 !~ /^(0|[1-9][0-9]*|-)$/ { print "the size or the age is not a number: " $0 }
     $1 == "old" && $2 !~ /^(effort|worktree)$/ { print "only an effort or a worktree can be old: " $0 }
     $6 ~ /worktree remove .*(--force|-f )/ { print "the command deletes work: " $0 }' "$work/out" >"$work/lines"
   [[ ! -s "$work/lines" ]] || wrong "a line is wrong: $(cat "$work/lines")"
@@ -566,8 +566,9 @@ the_command_for_a_worktree_refuses_newer_ignored_files() {
     wrong "the command did not remove the worktree that did not change: $(cat "$work/run")"
 }
 
+# Usage: contents <path>...
 contents() {
-  [[ ! -d "$1" ]] || find "$1" -type f -exec cksum {} + | sort
+  find "$@" -type f -exec cksum {} + 2>/dev/null | sort || true
 }
 
 a_worktree_in_which_a_program_runs_is_not_old() {
@@ -671,6 +672,36 @@ efforts_are_grouped_by_age_and_work() {
   for id in kept active work recent; do
     [[ -f "$trees/of $id/README" ]] || wrong "the command removed the worktree of the effort $id"
   done
+}
+
+the_command_for_an_effort_refuses_newer_files() {
+  local trees="$work/trees" name before ids=() things i
+  local names=(added added-deeper changed unchanged)
+  for name in "${names[@]}"; do
+    begin "$name"
+    ids+=("$id")
+    add_effort_tree "$trees/of $name"
+    mkdir "$folder/logs"
+    echo one | tee "$folder/notes" >"$folder/logs/notes"
+  done
+  aged 9 "$project" "$trees" "$XDG_STATE_HOME" "$TMPDIR"
+  find_leftovers "$work/elsewhere"
+  for id in "${ids[@]}"; do expect old "$id"; done
+  echo two >"$TMPDIR/${ids[0]}/second"
+  echo two >"$TMPDIR/${ids[1]}/logs/second"
+  # This has the same size as before.
+  echo two >"$TMPDIR/${ids[2]}/notes"
+  for i in 0 1 2; do
+    things=("$TMPDIR/${ids[$i]}" "$trees/of ${names[$i]}" "$XDG_STATE_HOME/agent-kit/${ids[$i]}")
+    before="$(contents "${things[@]}")"
+    run_command "${ids[$i]}"
+    [[ "$code" != 0 ]] || wrong "the command for '${names[$i]}' did not refuse"
+    [[ "$(contents "${things[@]}")" == "$before" ]] ||
+      wrong "the command for '${names[$i]}' removed or changed something"
+  done
+  run_command "${ids[3]}"
+  [[ "$code" == 0 && ! -e "$TMPDIR/${ids[3]}" && ! -e "$trees/of unchanged" ]] ||
+    wrong "the command did not remove the effort that did not change: $(cat "$work/run")"
 }
 
 a_worktree_of_an_active_effort_is_not_old() {
@@ -816,6 +847,26 @@ programs_are_maybe_in_use() {
   for name in src-server neighbor unrelated typed java kotlin; do expect_runs "$name"; done
 }
 
+the_age_of_a_program_has_no_leading_zero() {
+  local days
+  start "$project" old-server
+  # A test cannot start a program some days ago, so this ps gives all programs another age.
+  mkdir "$work/ps"
+  cat >"$work/ps/ps" <<'END'
+#!/bin/sh
+case "$*" in
+  *etime*) /bin/ps "$@" | sed -E "s/([0-9]+-)?([0-9]+:)?[0-9][0-9]:[0-9][0-9]( |\$)/$DAYS-03:04:05\3/" ;;
+  *) exec /bin/ps "$@" ;;
+esac
+END
+  chmod +x "$work/ps/ps"
+  # A shell can also read 08 as a wrong octal number.
+  for days in 08 10; do
+    DAYS="$days" PATH="$work/ps:$PATH" find_leftovers "$project"
+    expect maybe-in-use "$pid" "${days#0}"
+  done
+}
+
 the_session_that_asks_is_not_a_leftover() {
   local own
   cat >"$work/session" <<'END'
@@ -895,13 +946,17 @@ sample() {
   "$docker" "$@" >"$work/setup" 2>&1 || fail "Docker could not make the sample: $(tail -n 5 "$work/setup")"
 }
 
-things_in_docker_are_never_old() {
-  local label=(--label "kit.test=$tag") image running="running-$tag" stopped="stopped-$tag" volume="volume-$tag"
-  local spring="pack-cache-${tag#t}.build" plain with_volume with_container with_compose name
+need_base() {
   if ! docker_exists image "$base"; then
     pulls_base=1
     sample pull -q "$base"
   fi
+}
+
+things_in_docker_are_never_old() {
+  local label=(--label "kit.test=$tag") image running="running-$tag" stopped="stopped-$tag" volume="volume-$tag"
+  local spring="pack-cache-${tag#t}.build" plain with_volume with_container with_compose name
+  need_base
   sample create "${label[@]}" --name "$stopped-source" "$base" true
   for image in "used-$tag:test" "unused-$tag:test"; do
     # Without a change of its own, both names would belong to one image.
@@ -960,6 +1015,49 @@ things_in_docker_are_never_old() {
   docker_exists container "$with_container-container" || wrong "a command removed the container of an effort"
 }
 
+the_command_for_an_effort_refuses_a_change_in_docker() {
+  local label=(--label "kit.test=$tag") new_volume new_compose restarted unchanged before
+  need_base
+  begin "$tag-new-volume"
+  new_volume="$id"
+  begin "$tag-new-compose"
+  new_compose="$id"
+  begin "$tag-restarted"
+  restarted="$id"
+  sample run -d "${label[@]}" --label "kit.effort=$id" --name "$id-container" "$base" sleep 600
+  sample kill "$id-container"
+  begin "$tag-unchanged"
+  unchanged="$id"
+  sample create "${label[@]}" --label "kit.effort=$id" --name "$id-container" "$base" true
+  sample volume create "${label[@]}" --label "kit.effort=$id" "$id-volume"
+  for id in "$new_volume" "$new_compose" "$restarted" "$unchanged"; do echo one >"$TMPDIR/$id/notes"; done
+  aged 9 "$XDG_STATE_HOME" "$TMPDIR"
+  PATH="$root/guard:$PATH" find_leftovers "$work/elsewhere"
+  expect old "$new_volume"
+  expect old "$new_compose"
+  expect data "$restarted"
+  expect data "$unchanged"
+
+  sample volume create "${label[@]}" --label "kit.effort=$new_volume" "$new_volume-volume"
+  sample volume create "${label[@]}" --label "com.docker.compose.project=$new_compose-web" "$new_compose-web_data"
+  sample start "$restarted-container"
+  for id in "$new_volume" "$new_compose" "$restarted"; do
+    before="$(contents "$TMPDIR/$id" "$XDG_STATE_HOME/agent-kit/$id")"
+    PATH="$root/guard:$PATH" run_command "$id"
+    [[ "$code" != 0 ]] || wrong "the command for $id did not refuse"
+    [[ "$(contents "$TMPDIR/$id" "$XDG_STATE_HOME/agent-kit/$id")" == "$before" ]] ||
+      wrong "the command for $id removed or changed its files"
+  done
+  docker_exists volume "$new_volume-volume" || wrong "the new volume of the effort is gone"
+  docker_exists volume "$new_compose-web_data" || wrong "the new volume of Compose is gone"
+  docker_runs "$restarted-container" || wrong "the container that runs again was stopped or removed"
+
+  PATH="$root/guard:$PATH" run_command "$unchanged"
+  [[ "$code" == 0 && ! -e "$TMPDIR/$unchanged" ]] ||
+    wrong "the command did not remove the effort that did not change: $(cat "$work/run")"
+  ! docker_exists volume "$unchanged-volume" || wrong "the volume of the effort that did not change is still there"
+}
+
 # --- Run ---
 
 # Usage: run <test>. Gives the test its own folder, project, efforts and temporary folder of sessions.
@@ -997,10 +1095,12 @@ tests=(
   all_projects_below_the_folder_are_searched
   a_tab_or_a_new_line_gives_no_command
   efforts_are_grouped_by_age_and_work
+  the_command_for_an_effort_refuses_newer_files
   a_worktree_of_an_active_effort_is_not_old
   temporary_folders_of_sessions_hold_data
   both_folders_of_the_present_session_are_left_out
   programs_are_maybe_in_use
+  the_age_of_a_program_has_no_leading_zero
   the_session_that_asks_is_not_a_leftover
   unknown_programs_make_nothing_old
   without_an_answer_of_docker_no_effort_is_old
@@ -1027,6 +1127,7 @@ if [[ -z "$docker" ]]; then
 elif "$docker" version --format '{{.Server.Version}}' >/dev/null 2>&1; then
   docker_runs=1
   run things_in_docker_are_never_old
+  run the_command_for_an_effort_refuses_a_change_in_docker
 else
   echo "not tested: the things in Docker, because Docker does not run"
 fi

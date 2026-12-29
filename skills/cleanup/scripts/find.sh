@@ -20,9 +20,10 @@
 #   age-unknown   an image that no container uses
 #   cache         a cache that all projects share, from caches.sh
 #
-# stderr has the reasons and what gets lost. The commands can run later: each one refuses if the leftover changed after
-# the list. But for a volume, the command only checks that it is the same one and that no container uses it, and for a
-# stopped container, that it is the same one and does not run. A command never deletes a branch.
+# stderr has the reasons and what gets lost. The commands can run later. Most of them go through remove.sh, which refuses
+# if the leftover changed after the list. Its header says what it compares and what it cannot see. For a stopped
+# container, the command only checks that it is the same one and does not run. The commands for running containers and
+# for caches check nothing about later changes. No command deletes a branch.
 #
 # Exit codes: 0 it worked, also if Docker does not run. 1 an error, and the list is not complete. 2 wrong arguments, or
 # no such folder.
@@ -130,7 +131,8 @@ docker_failed() {
 read_docker() {
   docker_complete=1
   docker_prefix=
-  command -v docker >/dev/null || return 0
+  find_docker
+  [ "$docker_is" != none ] || return 0
   # The commands must reach the same Docker later, also from a shell with other settings.
   if [ -n "${DOCKER_HOST:-}" ]; then
     docker_prefix="DOCKER_HOST=$(quote "$DOCKER_HOST") "
@@ -138,7 +140,7 @@ read_docker() {
     context="$(docker context show 2>/dev/null </dev/null)" || context=
     [ -z "$context" ] || docker_prefix="DOCKER_HOST= DOCKER_CONTEXT=$(quote "$context") "
   fi
-  if ! docker_answers; then
+  if [ "$docker_is" = silent ]; then
     docker_failed "does not answer" "containers, volumes and images are"
     return 0
   fi
@@ -172,19 +174,6 @@ read_docker() {
   size_format="$size_format{{range .Volumes}}volume$tab{{.Name}}$tab{{.Size}}{{println}}{{end}}"
   docker system df -v --format "$size_format" >"$tmp/docker-sizes" 2>/dev/null </dev/null &
   docker_sizes=$!
-}
-
-# Prints the containers and volumes of an effort: the kind, the name and the state. As in effort.sh, the name of a Compose
-# project starts with the ID.
-docker_things_of() {
-  for docker_kind in container volume; do
-    [ ! -f "$tmp/${docker_kind}s" ] || id="$1" kind="$docker_kind" awk -F '\t' '
-      $(NF - 1) == "\"" ENVIRON["id"] "\"" || index($NF, "\"" ENVIRON["id"]) == 1 {
-        sub(/^\//, "", $2)
-        if (ENVIRON["kind"] == "container") print "container " $2 " (" $3 ")"
-        else print "volume " $1
-      }' "$tmp/${docker_kind}s"
-  done
 }
 
 # Prints a line for each thing in Docker: the group, the kind, the size, the age, the name, a space or an ID, and a note.
@@ -412,31 +401,27 @@ list_effort() {
   id="$1"
   state="$states/$id"
   status="$(values status "$state")"
-  # The date before the checks, so that a change during them stops the command.
-  state_date="$(date -u -r "$state" +%Y-%m-%dT%H:%M:%SZ)"
-  total=0 last=0 holds_work='' uses=''
-  measure "$state"
-  size=0
-  add_measure
+  total=0 holds_work='' uses=''
   : >"$job_file.trees"
 
-  if [ "$status" != finished ]; then
-    folder="$(values folder "$state")"
-    case "$folder" in
-      /*"/$id")
-        if [ -d "$folder" ] && [ ! -L "$folder" ]; then
-          check_use "$folder"
-          [ -z "$busy" ] || add_use "$folder: $busy"
-          printf '%s\n' "$seen" >"$job_file.effort"
-          measure "$folder"
-          add_measure
-          if ! git_work="$(git_folders_in "$folder" 2>/dev/null)" || [ -n "$git_work" ]; then
-            holds_work=1
-            say "the effort $id has git repositories or worktrees in its folder $folder"
-          fi
-        fi
-        ;;
-    esac
+  if [ "$status" = finished ]; then
+    measure "$state"
+    last="$newest"
+  else
+    # This comes first, so that the command refuses a change during the other checks.
+    stamp_effort
+    last="$state_newest"
+    [ -z "$unknown" ] || add_use "it has no command, because $unknown"
+    if [ -n "$folder_exists" ]; then
+      add_measure
+      check_use "$folder"
+      [ -z "$busy" ] || add_use "$folder: $busy"
+      printf '%s\n' "$seen" >"$job_file.effort"
+      if ! git_work="$(git_folders_in "$folder" 2>/dev/null)" || [ -n "$git_work" ]; then
+        holds_work=1
+        say "the effort $id has git repositories or worktrees in its folder $folder"
+      fi
+    fi
   fi
 
   values worktree "$state" >"$job_file.noted"
@@ -466,11 +451,12 @@ list_effort() {
   fi
   [ "$status" != finished ] || return 0
 
-  things="$(docker_things_of "$id")"
-  if [ -n "$things" ]; then
-    holds_work=1
+  if [ -n "$docker_things" ]; then
     say "the effort $id has these things in Docker, and its command deletes them:"
-    printf '%s\n' "$things" | sed 's/^/  /' >&2
+    printf '%s\n' "$docker_things" | awk '{ print "  " $1 " " $2 ($1 == "container" ? " (" $4 ")" : "") }' >&2
+    case "$new_line$docker_things" in
+      *"${new_line}container "* | *"${new_line}volume "*) holds_work=1 ;;
+    esac
   fi
   [ -z "$uses" ] || say "the effort $id: $uses"
   if [ -n "$holds_work" ]; then
@@ -481,11 +467,11 @@ list_effort() {
   else
     group=old
   fi
-  command="${docker_prefix}sh $(quote "$scripts/effort.sh") remove $id"
-  [ -z "${XDG_STATE_HOME:-}" ] || command="XDG_STATE_HOME=$(quote "$XDG_STATE_HOME") $command"
-  # Without this, the command would stop an effort that somebody resumed after the list.
-  command="$command; else echo 'The effort changed after the list. Run find.sh again.' >&2; false; fi"
-  command="if [ \"\$(date -u -r $(quote "$state") +%Y-%m-%dT%H:%M:%SZ)\" = '$state_date' ]; then $command"
+  command=-
+  if [ -n "$effort_stamp" ]; then
+    command="$docker_prefix$(remove_command effort "$id" "$effort_stamp")"
+    [ -z "${XDG_STATE_HOME:-}" ] || command="XDG_STATE_HOME=$(quote "$XDG_STATE_HOME") $command"
+  fi
   case "$states" in *[[:cntrl:]]*) command=- ;; esac
   emit "$group" effort "$total" "$age" "$id" "$command"
 }
@@ -590,7 +576,7 @@ list_leftover_programs() {
     start="$(program_start "$pid")"
     # It ended after the list.
     [ -n "$start" ] || continue
-    age="$(ps -o etime= -p "$pid" | sed 's/ //g; /-/!s/.*/0/; s/-.*//')"
+    age="$(ps -o etime= -p "$pid" | sed 's/ //g; /-/!s/.*/0/; s/-.*//; s/^0*\([0-9]\)/\1/')"
     emit maybe-in-use program - "${age:--}" "$pid" "$(remove_command program "$pid" "$start")"
     case "$note" in
       daemon)

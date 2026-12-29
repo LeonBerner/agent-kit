@@ -201,21 +201,6 @@ END
 
 # --- Docker ---
 
-# Usage: list_docker <kind> <label>. Prints what Docker calls the thing, a space and its name for a person.
-list_docker() {
-  case "$1" in
-    container) docker ps -a --no-trunc --filter "label=$2" --format '{{.ID}} {{.Names}}' ;;
-    network) docker network ls --no-trunc --filter "label=$2" --format '{{.ID}} {{.Name}}' ;;
-    volume) docker volume ls --filter "label=$2" --format '{{.Name}} {{.Name}}' ;;
-    # By its name, because Docker refuses to remove an ID with two names. An image without a name has only its ID.
-    image)
-      image_lines="$(docker image ls --no-trunc --filter "label=$2" --format '{{.Repository}}:{{.Tag}} {{.ID}}')" ||
-        return 1
-      printf '%s\n' "$image_lines" | awk 'NF { name = $1 ~ /<none>/ ? $2 : $1; print name, name }'
-      ;;
-  esac
-}
-
 # Usage: remove_docker_thing <kind> <what Docker calls it> <name>
 remove_docker_thing() {
   case "$1" in
@@ -258,22 +243,6 @@ END
   done
 }
 
-# Prints the Compose projects of the effort. Each kind of thing can be the only one that is left.
-list_compose_projects() {
-  label=com.docker.compose.project
-  format="{{.Label \"$label\"}}"
-  projects="$(docker ps -a --filter "label=$label" --format "$format" &&
-    docker volume ls --filter "label=$label" --format "$format" &&
-    docker network ls --filter "label=$label" --format "$format")" || return 1
-  image_ids="$(docker image ls -q --no-trunc --filter "label=$label")" || return 1
-  if [ -n "$image_ids" ]; then
-    # shellcheck disable=SC2086
-    projects="$projects
-$(docker image inspect --format "{{index .Config.Labels \"$label\"}}" $image_ids)" || return 1
-  fi
-  printf '%s\n' "$projects" | awk -v id="$id" 'index($0, id) == 1' | sort -u
-}
-
 remove_docker_things() {
   command -v docker >/dev/null || return 0
   if ! docker_answers; then
@@ -302,11 +271,9 @@ remove_docker_things() {
 
   remove_labeled "kit.effort=$id"
 
-  # The old builder of Docker can leave out the label of Compose, but the name of the image starts with the project.
-  if images="$(docker image ls --format '{{.Repository}}:{{.Tag}}' 2>/dev/null </dev/null)"; then
+  if images="$(list_named_images 2>/dev/null </dev/null)"; then
     remove_docker_list image <<END
-$(printf '%s\n' "$images" | awk -v id="$id" -v kept="$kept_things " '
-  index($0, id) == 1 && !/<none>/ && !index(kept, " " $0 " ") { print $0, $0 }')
+$(printf '%s\n' "$images" | awk -v kept="$kept_things " 'NF && !index(kept, " " $0 " ") { print $0, $0 }')
 END
   else
     kept image "$id" "Docker could not list the images"
