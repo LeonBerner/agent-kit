@@ -254,6 +254,16 @@ expect_kept_program() {
 # Usage: begin <name>. Sets id, state and folder, or returns 1.
 begin() {
   effort begin "$1" "$project"
+  read_effort
+}
+
+# Usage: begin_in <session or shell> <name>. The same, but the session or the shell runs it.
+begin_in() {
+  effort_in "$1" begin "$2" "$project"
+  read_effort
+}
+
+read_effort() {
   id="$(sed -n "s/^id$tab//p" "$work/out")"
   state="$(sed -n "s/^state$tab//p" "$work/out")"
   folder="$(sed -n "s/^folder$tab//p" "$work/out")"
@@ -355,6 +365,51 @@ answered_or_gone() {
 
 is_gone() {
   ! kill -0 "$(cat "$work/programs/$1.pid")" 2>/dev/null
+}
+
+# Runs each line in its pipe as a command, and ends after five minutes without one.
+cat >"$root/session" <<'END'
+mkfifo "$PROGRAMS/$1.in"
+echo "$$" >"$PROGRAMS/$1.pid"
+while read -r -t 300 line; do eval "$line"; done <>"$PROGRAMS/$1.in"
+END
+
+# A real session can run this test, or none, as on GitHub. The parent of a pretend session and of a shell is gone, so the
+# result is the same in both cases.
+# Usage: start_session <name>. It is a shell with the name claude. On macOS, ps shows this name only in args.
+start_session() {
+  [[ -e "$work/names/claude" ]] || prepare_program claude
+  in_session orphan "$work/elsewhere" claude "$root/session" "$1"
+  expect_started "$1"
+}
+
+# Usage: start_shell <name>. No session is above it.
+start_shell() {
+  in_session orphan "$work/elsewhere" "$BASH" "$root/session" "$1"
+  expect_started "$1"
+}
+
+end_session() {
+  kill -KILL "$(cat "$work/programs/$1.pid")"
+  wait_until is_gone "$1" || fail "the session $1 of the test did not end"
+}
+
+# Usage: effort_in <session or shell> <argument>... As effort, but the session or the shell runs it.
+effort_in() {
+  local runner="$1"
+  shift
+  rm -f "$work/code"
+  printf 'sh %s >%q 2>%q </dev/null; echo $? >%q\n' "$(printf '%q ' "$script" "$@")" "$work/out" "$work/err" \
+    "$work/code" 1<>"$work/programs/$runner.in"
+  wait_until test -s "$work/code" || fail "effort.sh $1 did not end in $runner"
+  code="$(cat "$work/code")"
+  out="$(cat "$work/out")"
+}
+
+expect_owner() {
+  awk -F '\t' -v pid="$(cat "$work/programs/$1.pid")" '
+    $1 == "owner" { count++; if ($2 == pid && $3 != "") found = 1 }
+    END { exit !(found && count == 1) }' "$state" || wrong "the state file does not have the session $1 as its only owner"
 }
 
 # --- The tests ---
@@ -857,7 +912,9 @@ a_program_in_the_project_does_not_keep_the_effort() {
 }
 
 remove_does_not_stop_its_own_session() {
-  begin session || return 0
+  # The shell below has no session above it, so it could not remove the effort of one that runs.
+  start_shell starter
+  begin_in starter session || return 0
   local tree="$work/trees/session"
   add_tree "$tree"
   # The other program is in the process group of remove, as in a pipe.
@@ -877,6 +934,101 @@ END
   expect_code 0 "remove from a shell in the worktree"
   [[ "${out##*$'\n'}" =~ ^status$tab(finished|kept)$ ]] || wrong "remove did not run to its end"
   expect_runs group-mate
+}
+
+an_effort_of_another_running_session_is_refused() {
+  start_session first
+  # The same start looks different in another time zone.
+  TZ=JST-9 start_session second
+  begin_in first owned || return 0
+  local tree="$work/trees/owned" before command
+  add_tree "$tree"
+  prepare_program owned-server
+  orphan "$folder" owned-server
+  expect_started owned-server
+  before="$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR" "$tree")"
+  for command in resume remove; do
+    effort_in second "$command" "$id"
+    expect_code 5 "$command from another session"
+    expect_named close
+    expect_named continue
+    [[ "$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR" "$tree" 2>&1)" == "$before" ]] ||
+      wrong "$command from another session changed something"
+    expect_runs owned-server
+  done
+}
+
+a_session_can_resume_and_remove_its_own_effort() {
+  start_session first
+  begin_in first own || return 0
+  expect_owner first
+  effort_in first resume "$id"
+  expect_code 0 resume
+  expect_owner first
+  effort_in first remove "$id"
+  expect_code 0 remove
+  expect_last finished
+}
+
+the_effort_of_a_session_that_ended_gets_a_new_owner() {
+  start_session first
+  start_session second
+  start_session third
+  begin_in first ended || return 0
+  end_session first
+  effort_in second resume "$id"
+  expect_code 0 "resume after the first session ended"
+  expect_owner second
+  effort_in third remove "$id"
+  expect_code 5 "remove while the second session runs"
+  end_session second
+  effort_in third remove "$id"
+  expect_code 0 "remove after the second session ended"
+  expect_last finished
+}
+
+a_process_id_that_another_program_got_does_not_keep_the_effort() {
+  start_session first
+  start_session second
+  begin_in first reused || return 0
+  expect_owner first
+  # The program with this process ID started at another time than the noted one.
+  awk 'BEGIN { FS = OFS = "\t" } $1 == "owner" { $3 = "Thu Jan  1 00:00:00 2026" } { print }' "$state" >"$work/state"
+  cat "$work/state" >"$state"
+  effort_in second remove "$id"
+  expect_code 0 remove
+  expect_last finished
+}
+
+without_ps_the_effort_of_a_session_is_refused() {
+  local before command
+  start_session first
+  begin_in first no-ps || return 0
+  # The session is gone, so only the missing list of programs can be the reason.
+  end_session first
+  mkdir "$work/no-ps"
+  printf '#!/bin/sh\nexit 1\n' >"$work/no-ps/ps"
+  chmod +x "$work/no-ps/ps"
+  before="$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR")"
+  for command in resume remove; do
+    PATH="$work/no-ps:$PATH" effort "$command" "$id"
+    expect_code 5 "$command without ps"
+    [[ "$(cat "$state" && ls -lAR "$XDG_STATE_HOME" "$TMPDIR" 2>&1)" == "$before" ]] ||
+      wrong "$command without ps changed something"
+  done
+}
+
+an_effort_without_a_session_has_no_owner() {
+  start_shell shell
+  start_session session
+  begin_in shell no-owner || return 0
+  ! grep -q '^owner' "$state" || wrong "the state file has an owner"
+  # The path of the test can have the word too.
+  grep -qi claude <<<"$(sed "s#$root##g" "$work/err")" ||
+    wrong "stderr does not say that there is no session to note"
+  effort_in session remove "$id"
+  expect_code 0 remove
+  expect_last finished
 }
 
 without_docker_running_the_effort_is_kept() {
@@ -1186,6 +1338,12 @@ tests=(
   a_program_that_does_not_end_stays
   a_program_in_the_project_does_not_keep_the_effort
   remove_does_not_stop_its_own_session
+  an_effort_of_another_running_session_is_refused
+  a_session_can_resume_and_remove_its_own_effort
+  the_effort_of_a_session_that_ended_gets_a_new_owner
+  a_process_id_that_another_program_got_does_not_keep_the_effort
+  without_ps_the_effort_of_a_session_is_refused
+  an_effort_without_a_session_has_no_owner
   a_warning_of_docker_is_not_a_thing
   remove_reports_the_growth_of_the_caches
   a_cache_that_its_tool_does_not_name_is_unknown

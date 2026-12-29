@@ -53,8 +53,9 @@ gets lost.
   use it, say so.
 - **Temporary folders of sessions:** one line can hold many. Say that an open session can still use its folder, and that
   you can show the folders of a line.
-- **By hand:** you cannot remove a line with this remark. Say that the user must do it, and why. But if an effort has no
-  command because Docker does not answer, the user can start Docker and ask for a new list.
+- **By hand:** you cannot remove a line with this remark. Say that the user must do it, and why. But an effort
+  with this remark needs a new list, after the user started Docker or closed the session that still runs. The notes name
+  the reason.
 - **Caches:** repeat the warnings from the notes, such as the builds in the Maven cache that nobody can download again.
 
 After the tables, say:

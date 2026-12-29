@@ -209,7 +209,8 @@ compare() {
   awk -F '\t' -v OFS='\t' '
     pass == 1 { group[$2, $5] = $1; command[$2, $5] = $6; next }
     {
-      if ($7 == "-") why = "you must remove it by hand"
+      if ($7 == "-" && $3 == "effort") why = "it has no command in this list. A new list can have one"
+      else if ($7 == "-") why = "you must remove it by hand"
       else if (!(($3, $6) in group)) why = "it is not in the new list"
       else if (group[$3, $6] != $2) why = "it is in the group " group[$3, $6] " now, and was in " $2
       else if (command[$3, $6] != $7) why = "it changed after the list"

@@ -17,13 +17,13 @@
 # a running container, the end of another container, and the creation of a volume. "-" means unknown or none. The groups:
 #   old           an effort or a worktree that nobody changed for seven days, and that holds no work
 #   data          it can hold work or data
-#   maybe-in-use  it is newer, or a program can use it
+#   maybe-in-use  it is newer, a program can use it, or it is an effort of another session that still runs
 #   age-unknown   an image that no container uses
 #   cache         a cache that all projects share, from caches.sh
 #
 # stderr has the reasons and what gets lost. For an effort, it also names the worktrees, the things in Docker and the
 # temporary folder that the command removes, and says that it stops programs. An effort has no command if Docker does not
-# answer.
+# answer, or if another session of it still runs. The second one can hold work too, and stderr names it.
 #
 # The commands can run later. Most of them go through remove.sh, which refuses if the leftover changed after the list.
 # Its header says what it compares and what it cannot see. For a stopped container, the command only checks that it is
@@ -324,8 +324,8 @@ list_worktree() {
 
   judge_tree "$path"
   printf '%s\n' "$seen" >"$job_file.folder"
-  if [ -n "$programs_known" ] && cat "$tmp"/*.recent 2>/dev/null | grep -qxF -- "$seen"; then
-    in_use="${in_use:+$in_use, }an effort that changed in the last $old_days days uses it"
+  if [ -n "$programs_known" ] && cat "$tmp"/*.active 2>/dev/null | grep -qxF -- "$seen"; then
+    in_use="${in_use:+$in_use, }an effort uses it that changed in the last $old_days days, or whose session can still run"
   fi
   age="$(age_of "$newest")"
   if [ -n "$reasons" ]; then
@@ -389,7 +389,7 @@ list_effort() {
   id="$1"
   state="$states/$id"
   status="$(values status "$state")"
-  total=0 holds_work='' uses='' going='' takes=''
+  total=0 holds_work='' uses='' going='' takes='' other_session=''
   : >"$job_file.trees"
 
   if [ "$status" = finished ]; then
@@ -398,6 +398,11 @@ list_effort() {
   else
     # This comes first, so that the command refuses a change during the other checks.
     stamp_effort
+    check_session
+    if [ -n "$other_session" ]; then
+      effort_stamp=
+      say "the effort $id has no command, because $other_session"
+    fi
     last="$state_newest"
     [ -z "$unknown" ] || add_use "it has no command, because $unknown"
     [ -z "$docker_unknown" ] || holds_work=1
@@ -444,8 +449,8 @@ list_effort() {
   done <"$job_file.noted"
 
   age="$(age_of "$last")"
-  if [ "$age" = - ] || [ "$age" -lt "$old_days" ]; then
-    mv "$job_file.trees" "$job_file.recent"
+  if [ "$age" = - ] || [ "$age" -lt "$old_days" ] || [ -n "$other_session" ]; then
+    mv "$job_file.trees" "$job_file.active"
   fi
   [ "$status" != finished ] || return 0
 
@@ -457,14 +462,16 @@ list_effort() {
     fi
   fi
   if [ -n "$docker_things" ]; then
-    say "the effort $id has these things in Docker, and its command deletes them:"
+    say "the effort $id has these things in Docker${effort_stamp:+, and its command deletes them}:"
     printf '%s\n' "$docker_things" | awk '{ print "  " $1 " " $2 ($1 == "container" ? " (" $4 ")" : "") }' >&2
     case "$new_line$docker_things" in
       *"${new_line}container "* | *"${new_line}volume "*) holds_work=1 ;;
     esac
   fi
   [ -z "$uses" ] || say "the effort $id: $uses"
-  if [ -n "$holds_work" ]; then
+  if [ -n "$other_session" ]; then
+    group=maybe-in-use
+  elif [ -n "$holds_work" ]; then
     group=data
   elif [ -n "$uses" ] || [ -z "$programs_known" ] || [ -z "$docker_complete" ] || [ "$age" = - ] ||
     [ "$age" -lt "$old_days" ]; then

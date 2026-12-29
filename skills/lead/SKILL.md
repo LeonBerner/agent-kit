@@ -57,8 +57,7 @@ effort. Tell the user that you leave them alone, and that the tasks do not conta
 An earlier session can stop in the middle of a task. Compare the status in the home of the plan with `git status`, the
 branches, the worktrees, the log and the pull requests. If they disagree, trust git, and correct the status.
 
-Another session can work on this plan, or in this project folder, at the same time, and `remove` would delete its things. So
-find the ID of the effort in this order:
+Another session can work on this plan at the same time. So find the ID of the effort in this order:
 
 1. Take only an ID that stands beside a task that you continue, or beside the done tasks if only "The end" is left. For a
    markdown plan, look also in its copy on `chore/<effort>-plan`, on each task branch and in each worktree, with the
@@ -66,13 +65,13 @@ find the ID of the effort in this order:
 2. If there is none, `effort.sh list` prints the efforts on this machine. Take one only if its file
    `${XDG_STATE_HOME:-$HOME/.local/state}/agent-kit/<ID>` names a worktree of such a task, or if the user confirms it. The
    same project folder or a similar name proves nothing.
-3. Ask the user if another session still works on that effort, and wait for the answer, unless the user already said that
-   the session ended. A status, an old date or a stopped program does not answer this. If a session still works on it, or
-   the answer is not clear, leave its tasks alone. Tell the user the risk: two sessions would change the same files, and
-   the `remove` of one can stop the programs of the other. Continue such a task only if the user says yes after that.
-4. If the session ended and the effort did not reach "The end", run `effort.sh resume <ID>`, also if its status is `kept`.
-   In all other cases, begin a new effort. Beside each task that you continue, write the new ID, and keep the original
-   branch that already stands there. Name the old effort under "Kept", and do not remove its things.
+3. If that file has no line `owner`, ask the user if another session still works on the effort, unless they already said
+   that it ended. Without a clear answer that it ended, leave its tasks alone.
+4. If step 3 did not stop you, and the effort did not reach "The end", run `effort.sh resume <ID>`, also if its status is
+   `kept`. At code 5, leave the tasks of the effort alone, and tell the user what the message says. If step 3 or code 5
+   stopped you, begin a new effort only for tasks that are not of that effort. In all other cases without a resumed effort,
+   begin a new one. Beside each task that you continue, write the new ID, and keep the original branch that already stands
+   there. Name the old effort under "Kept", and do not remove its things.
 
 - Continue a branch that has work, and do not start the task again. Uncommitted changes belong
   to the effort only on an unfinished branch that it made: of a task before its commit in step 7, of the plan before its

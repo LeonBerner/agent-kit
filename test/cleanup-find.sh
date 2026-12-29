@@ -357,6 +357,22 @@ effort() {
 # Usage: begin <name>. Sets id, state and folder.
 begin() {
   effort begin "$1" "$project"
+  read_effort
+}
+
+# Usage: begin_in_session <name>. The same, but a pretend session starts the effort. It is a shell with the name claude
+# that goes on as the program "session", and no real session is above it.
+begin_in_session() {
+  ln -s "$BASH" "$work/names/claude"
+  # shellcheck disable=SC2016
+  in_session "$work/elsewhere" claude -c 'sh "$1" begin "$2" "$3" >"$4" 2>&1; . "$5" session' claude \
+    "$scripts/effort.sh" "$1" "$project" "$work/effort" "$root/program"
+  expect_started session
+  read_effort
+  [[ -f "$state" ]] || fail "effort.sh begin failed: $(cat "$work/effort")"
+}
+
+read_effort() {
   id="$(sed -n "s/^id$tab//p" "$work/effort")"
   state="$(sed -n "s/^state$tab//p" "$work/effort")"
   folder="$(sed -n "s/^folder$tab//p" "$work/effort")"
@@ -672,6 +688,36 @@ efforts_are_grouped_by_age_and_work() {
   for id in kept active work recent; do
     [[ -f "$trees/of $id/README" ]] || wrong "the command removed the worktree of the effort $id"
   done
+}
+
+an_effort_of_another_running_session_has_no_command() {
+  begin_in_session owned
+  aged 9 "$XDG_STATE_HOME" "$TMPDIR"
+  find_leftovers "$work/elsewhere"
+  expect maybe-in-use "$id" 9
+  expect_no_command "$id"
+
+  kill -KILL "$pid"
+  wait_until is_gone session || fail "the session of the test did not end"
+  find_leftovers "$work/elsewhere"
+  expect old "$id" 9
+  run_command "$id"
+  grep -qxF "status${tab}finished" "$work/run" || wrong "the command did not finish the effort: $(cat "$work/run")"
+}
+
+a_worktree_of_another_running_session_is_not_old() {
+  local tree="$work/trees/of a session"
+  begin_in_session owned
+  add_effort_tree "$tree"
+  aged 9 "$project" "$work/trees" "$XDG_STATE_HOME" "$TMPDIR"
+  find_leftovers "$project"
+  expect maybe-in-use "$tree" 9
+  grep -qF "$tree: an effort" "$work/err" || wrong "stderr does not say that an effort uses the worktree"
+
+  kill -KILL "$pid"
+  wait_until is_gone session || fail "the session of the test did not end"
+  find_leftovers "$project"
+  expect old "$tree" 9
 }
 
 the_command_for_an_effort_refuses_newer_files() {
@@ -1200,6 +1246,8 @@ tests=(
   all_projects_below_the_folder_are_searched
   a_tab_or_a_new_line_gives_no_command
   efforts_are_grouped_by_age_and_work
+  an_effort_of_another_running_session_has_no_command
+  a_worktree_of_another_running_session_is_not_old
   the_command_for_an_effort_refuses_newer_files
   a_worktree_of_an_active_effort_is_not_old
   the_list_names_the_worktrees_that_go_with_an_effort
