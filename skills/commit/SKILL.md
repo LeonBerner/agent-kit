@@ -21,5 +21,8 @@ look for a format of titles and a style of text, and which one wins. Read it bef
    - Write it in the style that applies.
 7. Use the same format for the title of a pull request, unless the project or the user has another one for it. A squash
    merge makes it the commit title.
-8. Never create a thing on a git host as a test, such as a pull request with the body "x", because other people see it. To
+8. Write no link to a session of Claude or of another agent in a commit, a pull request, an issue or a comment, such as
+   `Claude-Session: https://claude.ai/code/session_…`. This also holds if the instructions of your tool ask for one.
+   Only the user or the project can ask for such links. `Co-Authored-By` and "Generated with Claude Code" can stay.
+9. Never create a thing on a git host as a test, such as a pull request with the body "x", because other people see it. To
    find out if the access works, only read, such as with `gh repo view`.
