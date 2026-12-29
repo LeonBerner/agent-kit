@@ -1,6 +1,6 @@
 ---
 name: lead
-allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**)
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**), Bash(sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attacker-mode.sh")
 disable-model-invocation: true
 description: Lead an epic, an approved plan or a set of issues to the end, with an implementer for each task and an independent reviewer where a mistake would matter. Use when the user asks to build a whole plan, epic or list of issues, not one single change.
 ---
@@ -51,6 +51,7 @@ effort passes:
 - No task needs a decision that nobody made, or a fact that nobody gave.
 - The facts that the plan states about the project are still true.
 - What the work needs is available, such as access, a key, a test system or a design.
+- In the mode `attack`, the project can start in the machine for attacks, as "The setup for attacks" says.
 
 If the home of the plan has no record that a `critic` found it ready, start one. If the plan changed after the record, ask
 only about the change and the open tasks. Give it the full
@@ -69,6 +70,23 @@ an answer can change them. The user can tell you to start those parts, after the
 
 Write each answer into the home of the plan before you start, so that the implementer and the reviewer see it too.
 
+### The setup for attacks
+
+If a task changes login, permissions, or input that an attacker controls, run
+`sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attacker-mode.sh"`. It prints the mode of the attacker, and a
+second line if the value of the setting is unknown. Do the rest of this section only in the mode `attack`. If the project
+has a `.kit/attack-setup.sh`, or its `AGENTS.md` says that it gets none, do nothing.
+
+- If `colima`, `docker` or `nc` is missing on this host, propose nothing. Tell the user that attacks will only be listed.
+- If the project needs a login to install, or an outside service to run, it cannot start in the machine. Tell the user,
+  and record it in the `AGENTS.md` of the project.
+- In all other cases, propose the script to the user together with the other questions. Say what it starts, and which test
+  users it prints. The section "The script of the project" in the `review` skill says what it must do.
+  - After a yes, add it to the plan as a small task before the others. Each task that needs an attacker depends on it. Give
+    the `implementer` that section and the section "Attack in the machine", word for word. It runs `start` and then `stop`
+    once, to show that the script works. At code 4 it stops and reports. It never runs `stop` with a name that is not its own.
+  - After a no, record that in the `AGENTS.md` of the project, so that no session asks again.
+
 ## For each task
 
 1. **Start.** Create a branch from the base branch. If the task depends on a task that is not merged, branch from
@@ -86,18 +104,22 @@ Write each answer into the home of the plan before you start, so that the implem
    Do not review after each turn of the implementer. Read the diff yourself, and use the section "Which change needs a
    reviewer". For a review, follow the `review` skill with a new `reviewer`. Give it the same plan, or issue and epic, as
    the implementer. Take a snapshot with `git add -A && git write-tree`, and make the diff from the start commit to it.
+   For a change to login, permissions, or input that an attacker controls, load the `review` skill before you start the
+   `reviewer`, and also follow its section "Send an attacker". If the mode is not `off`, tell the `reviewer`: "You can use
+   'To prove'." Start the attacker after step 6, when no blocker of the reviewer is open. Then follow "What the attacker
+   found".
 6. **Fix.** Send the findings to the same `implementer`, word for word. A finding about a test of the test writer goes to
    the `test-writer` first. Each blocker needs a fix, or evidence that the finding is wrong. Improvements are
    optional, but record the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
    Start a new `reviewer` for the fix only if the fix changes a "read closely" area, or changes behavior beyond the
    finding, or if the implementer rejected a blocker. Give it the full diff, the diff between the two snapshots, and each
-   earlier finding with the answer of the implementer.
+   earlier finding with the answer of the implementer. If the mode is not `off`, give it the sentence about "To prove" too.
    If the verdict is "Cannot judge", get what is missing and review again. This is not a round of fixes.
-7. **Finish.** When no blocker is open and the checks pass, set the status in a markdown plan to done, and commit with the `commit` skill.
+7. **Finish.** When no blocker is open, an attacker that the change needs has run, and the checks pass, set the status in a markdown plan to done, and commit with the `commit` skill.
    The tests of a test writer go in the same pull request as the code. If the user allowed it, push and open a pull request
-   with the "Review" steps for a person. Link the issue.
-8. **Record.** Check that the home of the plan shows the new status, as `shared/tracker.md` says. The next session starts
-   from it. With issues, the pull request closes the issue when it merges, and you do not close it by hand. This works only if the
+   with the "Review" steps for a person. Link the issue. Do not merge it if "What the attacker found" says that it waits.
+8. **Record.** Check that the home of the plan shows the new status, as `shared/tracker.md` says. If the merge waits
+   for a person, record that there too. The next session starts from it. With issues, the pull request closes the issue when it merges, and you do not close it by hand. This works only if the
    pull request targets the default branch. If it targets the branch of another task, say in it that the target must
    change to the default branch after that task merges.
 
@@ -134,6 +156,42 @@ of the old one.
 If the `implementer` reports that a test is wrong, do not decide it yourself. Send the report to the `test-writer`. If they
 still disagree, or the test writer stops with a question, ask the user.
 
+## What the attacker found
+
+A proven hole is a blocker, and gets a test before its fix:
+
+1. Give a `test-writer` the task and the report of the attack. It turns the hole into a failing test. Follow "The tests of a
+   test writer", also if the task had no test writer before.
+2. Give the `implementer` the report of the attack and the list of the test files. Then do steps 4 and 6 of "For each task".
+3. Run the same attack again on the final code, as the `review` skill says. The normal way must still work in its output,
+   and the harm must be gone. If the harm is still there, the blocker came back after a fix.
+
+An opening that nobody attacked is a suspicion. This is each result "not run", each line of the reviewer under "To prove"
+that has no result, and each other remark of the attacker that says that something is wrong. "Not run" does not say that
+the attacker believes it: the report can also name a line of code that speaks against it. Compare each one with the code
+yourself:
+
+- **Clearly real:** handle it like a proven hole, but do not repeat an attack. If the new test does not fail, the opening
+  is not clear.
+- **Clearly wrong:** drop it, and give the line of code that shows this in the report.
+- **Not clear:** the pull request waits for a person.
+
+In the mode `attack`, the pull request also waits for a person in these cases, whatever you found in the code:
+
+- No attack could run, or the attacker ended without a report.
+- A line of the reviewer under "To prove" is "not proven" or "not run", or has no result.
+- The same attack could not run again after the fix, or its normal way did not work.
+
+An idea of the attacker itself that is "not proven" goes in the report, and nothing waits for it.
+
+If the pull request waits, do not merge it, also if the user allowed merges. Name the open points in it.
+
+In a public repository, everything that others can read says only that security points are open, also if the task stops.
+This includes the pull request, the issue and its comments, the plan file and the commit message. The user gets the list
+in your report.
+
+If a later review of the task adds a line under "To prove", start a new attacker for that line.
+
 ## Which change needs a reviewer
 
 Choose by what can go wrong, not by the number of lines:
@@ -141,6 +199,7 @@ Choose by what can go wrong, not by the number of lines:
 | The change | The review |
 | --- | --- |
 | Touches what the `plan` skill calls "read closely", also if the plan does not mark it | Always a `reviewer`, even for one line |
+| Changes login, permissions, or input that an attacker controls | Always a `reviewer`, and then an attacker in the mode that the `review` skill reads |
 | Adds or changes behavior | One `reviewer` |
 | Has an obvious result, such as docs, a rename, formatting, or a small fix that a test proves | No `reviewer`. Compare the diff with the task yourself. |
 
@@ -174,7 +233,8 @@ you say that it is done:
 
 1. Put the branches together, and run all checks on the result.
 2. If there was more than one task, start a new `reviewer` for the whole diff against all requirements. It looks for what no single task shows, such
-   as a requirement that fell between two tasks.
+   as a requirement that fell between two tasks. If the mode is not `off`, give it the
+   sentence about "To prove" too. Start an attacker here only if this review adds a line there.
 3. Use the whole result once as its user, from the first step to the last. Note each step that is awkward, surprising or
    does not fit the rest of the product.
 4. If you or the reviewer found something, make a branch for the fix from the combined result. If test writers worked on
@@ -189,6 +249,8 @@ Then report:
 - **Done:** a numbered list of the tasks, with the branch or pull request and the order to merge them. The user can then
   answer "accept 1 and 3, change 2".
 - **For you to read closely:** those tasks, with the files and the lines that matter most.
+- **Security:** for each task that needs an attacker, the mode, each proven hole with its fix, each opening that you
+  dropped with the reason, and each point for which a pull request waits. If the value of the mode is unknown, say so.
 - **For you to check:** the steps for each other task. Say which tasks had no reviewer, and why.
 - **For you to try:** what you noted as its user. You judge the feel of a product badly, so ask.
 - **Questions:** each stopped task, with your recommendation.

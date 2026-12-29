@@ -1,5 +1,6 @@
 ---
 name: review
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attacker-mode.sh")
 description: Objective review of a change against its plan or spec, backwards compatibility, blast radius, security, performance and the implement principles. Use when the user asks for a review, or once before you open a pull request for a change that matters. Do not use it after each edit, or for a small change with an obvious result.
 ---
 
@@ -19,6 +20,99 @@ subagent, or another agent with a fresh context, and give it only these things:
 
 Do not explain or defend the change. Pass on what the reviewer reports, and do not soften it. If you
 disagree with a finding, say so beside it and give the evidence.
+
+## Send an attacker
+
+A `reviewer` only reads. For a change to login, permissions, or input that an attacker controls, send the subagent
+`kit:attacker` after it. Such a change always gets a `reviewer` first, also if it is small.
+
+### Read the mode first
+
+Run this before you start the `reviewer`, and do not read the variable `KIT_ATTACKER_MODE` in another way:
+
+`sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attacker-mode.sh"`
+
+It prints the mode. If it prints a second line, repeat that line in your report.
+
+| Mode | What you do |
+| --- | --- |
+| `look` | Start no machine. The attacker only reads, and lists the openings that it sees. |
+| `attack` | Start the machine, and let the attacker try its attacks there. |
+| `off` | Start no attacker. |
+
+Name the mode in your report, also for `off`. If the mode is not `off`, add this sentence to the prompt of the
+`reviewer`: "You can use 'To prove'."
+
+### Start the attacker
+
+Wait until the `reviewer` has no open blocker, so that the attacker gets the final code. If a blocker stays open, start no
+attacker, and say so. Give the attacker only these things:
+
+- the goal
+- the path of a file that holds the full diff
+- each line under "To prove", as a claim without the reasoning, such as "a user can read an invoice of another team"
+- in the mode `attack`, what the next section names. Without a machine, say that there is none, and why.
+
+If the attacker ends without a report, or with only a part of it, do not start it again. Each suspicion without a result
+then counts as "not run". Say in your report that the attacker did not finish, and name these suspicions.
+
+Only `kit:attacker` makes new attacks. You can repeat a script from its report, after you read the script. If your tool
+does not have this agent, run nothing. List for the user the attacks that somebody must try.
+
+### Attack in the machine
+
+This section is only for the mode `attack`. The script is `"${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attack-box.sh"`.
+
+1. Choose a name for this use that no other task has, such as `shop-issue-12`. It starts with a letter or a digit, and
+   holds only letters, digits, `.`, `_` and `-`. A branch name with `/` does not work.
+2. Get the tree of the final code, with uncommitted work and new files. This command leaves the index of the user as it
+   is: `GIT_INDEX_FILE="$(mktemp -d)/index" sh -c 'git read-tree HEAD && git add -A && git write-tree'`
+3. Run `sh <script> start <name> <repo> <tree>` in the background, because it can take minutes. Wait until it ends, and
+   read its exit code:
+
+   | Code | Meaning | What you do |
+   | --- | --- | --- |
+   | 0 | The machine runs | Continue with step 4. |
+   | 1 | An error of the script or of Colima | No machine. |
+   | 2 | A wrong argument | Correct the call, and start again. |
+   | 3 | This host or project cannot run it: a missing tool, too little memory, or no `.kit/attack-setup.sh` | No machine. |
+   | 4 | The machine is in use | Follow "If the machine is in use". |
+   | 5 | The code holds files that can hold credentials | No machine. Name the files in the report, and do not change them. |
+   | 6 | The setup of the project failed or took too long | No machine. |
+   | 7 | A check of the network failed | No machine. |
+
+   "No machine" means that the attacker only lists openings. Give it and the report the reason that the script printed.
+4. Give the attacker also the name, the folder, all lines that `start` printed, and the exact command:
+   `sh "${CLAUDE_PLUGIN_ROOT}/skills/review/scripts/attack-box.sh" run <name> <script name>`
+5. Run `sh <script> stop <name>` right after the attacks, also if the attacker did not finish. The machine takes 4 GB of
+   memory. If `stop` fails, run it once more, and tell the user if it still fails.
+
+The project keeps its changes between two attacks. To repeat an attack after a fix, use a new `start`, which also loads the
+new code. Read the script in the report, write it to the new folder, and run it with the command of step 4. Then run `stop`.
+
+### If the machine is in use
+
+`start` prints the name and the age of the use. If another task of this session has that name, wait until it ends. If
+not, another session uses the machine, or left it behind. Show the user the name and the age, and ask if you may remove
+it. After a yes, run `stop` with that name, and then `start` again. Without a yes, there is no machine. Never remove it
+without asking, also if it is old.
+
+### The script of the project
+
+`.kit/attack-setup.sh` starts the project for an attack. It runs inside the machine, in a copy of the code without the
+history of git, for at most 15 minutes. It must:
+
+- start everything in containers, in one Docker network of the kind `bridge`, with test data only
+- download every image that the project needs, also one that it starts later, because the network is cut after the script
+- print one line `network <Docker network>`, a line `target <URL>` for each address to attack, as a container in that
+  network reaches it, and lines `note <text>` for what the attacker needs, such as test users with their passwords
+
+### Pass on the result
+
+Give the user each result of the attacker as it is. Add each line under "To prove" that it does not mention, as an
+opening that nobody attacked. An opening is a suspicion, and not proof. "Not proven" does not mean safe.
+
+Do not start a `test-writer` or a fix for it. Only the `lead` skill does that, with its own rules.
 
 The rest of this skill is for the reviewer.
 
@@ -88,6 +182,8 @@ Then write the report without the line for each area.
 
 - For each finding, try to prove yourself wrong from the code. Drop it if you succeed.
 - If you cannot settle it, keep it as a question, and say what would settle it.
+- If the prompt says that you can use "To prove", put a security suspicion there if only a running program can settle it.
+  First try to settle it from the code. A hole that the code shows is a blocker, and does not belong there.
 - Do not report matters of taste, or what a formatter or a linter reports.
 - Report a problem that was there before the change only if the change makes it worse.
 - Do not look for a number of findings. No findings is a valid result.
@@ -99,6 +195,10 @@ Start with the verdict and one sentence of reason:
 - **Ready:** no blocker and no open question that could be one.
 - **Not ready:** at least one blocker.
 - **Cannot judge:** something that you need is missing. Say what it is.
+
+If the prompt says that you can use "To prove", add that heading below the verdict, with one line for each such suspicion:
+what an attacker could do, and the place. Write "nothing" if there is none. "Ready" then means ready except for these
+lines. Without that sentence in the prompt, leave the heading out, and report each suspicion as an open question.
 
 Then list the findings, with the worst first:
 

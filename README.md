@@ -92,12 +92,12 @@ which has priority over the user settings.
 | --- | --- |
 | `/kit:writing` | Write in about 80% Simplified Technical English |
 | `/kit:plan` | Spar about an effort, resolve the open questions, and split it into tasks that a person can review. Saves an epic with linked issues, or a markdown file |
-| `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer for each task, a test writer first if the task is risky, and a reviewer before the pull request if the change needs one. Claude cannot start it by itself, so type the command |
+| `/kit:lead` | Take a plan, an epic or a set of issues to the end, with an implementer for each task, a test writer first if the task is risky, and a reviewer before the pull request if the change needs one. After the reviewer, an attacker looks at a change to login, permissions, or input that an attacker controls. Claude cannot start it by itself, so type the command |
 | `/kit:implement` | Design and write code with a domain core, ports and adapters |
 | `/kit:tests` | Write few, useful and fast tests, and report how long the suite takes. `/kit:tests clean up` proposes which tests to delete, merge or speed up, and changes only what you approve |
 | `/kit:prototype` | See how a design could look, compare variants, and iterate in a Claude artifact. The agreed version goes on a `prototype/<name>` branch |
 | `/kit:design` | Design a user interface that belongs to one product and does not look generated |
-| `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles |
+| `/kit:review` | Review a change against its spec, compatibility, blast radius, security, performance and principles. Then send an attacker, if the change is to login, permissions, or input that an attacker controls |
 | `skills/review/scripts/attack-box.sh` | Run attack scripts against a project in a virtual machine without a network to the outside. The project starts with its own script, `.kit/attack-setup.sh`. The machine goes away after use, and only a disk with the downloaded images stays. `attack-box.sh delete` removes the disk |
 | `/kit:commit` | Branch, commit and title a pull request |
 | `kit:researcher` | The agent that `/kit:plan` starts, to answer one question with sources |
@@ -105,7 +105,7 @@ which has priority over the user settings.
 | `kit:test-writer` | Write the failing tests for one task before its code, and change test files only. `/kit:lead` starts it for a behavior change that a person must read closely, and for a risky bug fix. The implementer cannot change these tests. `/kit:tests clean up` starts it to propose a cleanup, and to make the changes that you approve |
 | `kit:implementer` | Build one task from an approved plan, or one issue, with a fresh context |
 | `kit:reviewer` | The agent that `/kit:review` starts, with read-only tools and a fresh context |
-| `kit:attacker` | Try to break a change to login, permissions, or input that an attacker controls. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. Without a machine, it runs nothing and lists the openings that it sees. It fixes nothing |
+| `kit:attacker` | The agent that `/kit:review` and `/kit:lead` start after the reviewer, to break a change to login, permissions, or input that an attacker controls. [Its mode](#choose-what-the-attacker-does) is a setting. It attacks only in the machine of `attack-box.sh`, and says for each attack if it is proven. Without a machine, it runs nothing and lists the openings that it sees. It fixes nothing |
 | `hooks/rules.md` | Four working rules that load in every session |
 | `hooks/git-rules.sh` | Block a commit on the default branch, and make Claude fix a title that is not a Conventional Commit or a commit with a link to a Claude artifact |
 | `hooks/attacker-rules.sh` | Block each command and each file of `kit:attacker` that is not an attack in the machine, and let it attack there without a permission question |
@@ -125,6 +125,41 @@ Add the variable to `.claude/settings.json` in the project, then start a new ses
 ```
 
 The checks cover only the commands that Claude runs. The title check runs after the commit.
+
+## Choose what the attacker does
+
+`KIT_ATTACKER_MODE` sets what happens after the review of a change to login, permissions, or input that an attacker
+controls:
+
+| Value | What happens |
+| --- | --- |
+| `look` | The default. The attacker only reads the code, and lists the openings that it sees |
+| `attack` | The attacker runs attacks against the project in a virtual machine of its own |
+| `off` | `/kit:lead` and `/kit:review` start no attacker |
+
+An unknown value works as `look`, and the report says so. Add the variable to `.claude/settings.json` in the project, or
+to `~/.claude/settings.json` for all your projects, then start a new session:
+
+```json
+{
+  "env": {
+    "KIT_ATTACKER_MODE": "attack"
+  }
+}
+```
+
+The mode `attack` needs:
+
+- Colima, the Docker command and `nc`
+- 5 GB of available memory, and a download of several GB at the first start
+- a script `.kit/attack-setup.sh` in the project, which starts it in containers. `/kit:lead` proposes one
+- a project that installs without a login and runs without an outside service
+
+If one of these is missing, the attacker only lists openings.
+
+More pull requests can wait for a person, also if you allowed `/kit:lead` to merge. In the mode `look`, a pull request
+waits if the code does not settle an opening. In the mode `attack`, it also waits if no attack could run, or if a suspicion
+of the reviewer is not proven.
 
 ## Other tools
 
