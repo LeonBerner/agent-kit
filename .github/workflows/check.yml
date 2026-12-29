@@ -1,0 +1,31 @@
+# Runs all the checks on Linux, also the ones that need Docker. People run them on macOS before a commit.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Claude Code and bubblewrap
+        run: |
+          npm install --global @anthropic-ai/claude-code
+          sudo apt-get update
+          sudo apt-get install --yes bubblewrap
+          # Ubuntu does not let a normal user start the sandbox of the tests without this.
+          sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+      - run: test/smoke.sh
