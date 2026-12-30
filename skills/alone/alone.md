@@ -11,8 +11,9 @@ the user. It wins wherever `lead`, `review`, `commit` or `shared/tracker.md` ask
 
 All other steps of `lead` stay, also for a small change: the gate, the start and the end of the effort, and a `reviewer`
 for each change of behavior and for each change that the `review` skill calls "read closely", such as stored data, even
-for one line. Read each file at the step that names it. Do each step of "The end" too. With more than one task, that
-includes the review of the whole diff, also if the tasks are small or share no file. Nobody notices a skipped step.
+for one line. Read each file at the step that names it. Do each step of "The end" too. If two tasks change
+the same file, or one builds on another, that includes the review of the whole diff, also if the tasks are small. Nobody
+notices a skipped step.
 
 ## What you may do
 

@@ -27,10 +27,24 @@ found".
 
 ## Step 6
 
-**Fix.** Send the findings to the same `implementer`, word for word. A finding about a test of the test writer goes to
-the `test-writer` first. Each blocker needs a fix, or evidence that the finding is wrong. Improvements are
-optional, but record the ones that you skip. Then do step 4 again, and compare the fix with each finding yourself.
-Start a new `reviewer` for the fix only if the fix changes a "read closely" area, or changes behavior beyond the
-finding, or if the implementer rejected a blocker. Give it the full diff, the diff between the two snapshots, and each
+**Fix.** Send all findings that need a fix to the same `implementer` in one message, word for word, also after the
+verdict "Ready". A finding about a test of the test writer goes to the `test-writer` first.
+
+- **Blocker:** it needs a fix, or evidence that the finding is wrong.
+- **Shape:** it needs a fix too. Skip it only if it is wrong, or if its fix goes outside the code that the task touches.
+- **Improvement:** it is optional.
+
+Record each finding that you skip, with the reason. Then do step 4 again, and compare the fix with each finding yourself.
+
+**Review a fix at most once.** Start a new `reviewer` only if one of these is true:
+
+- The fix of a blocker changes a "read closely" area.
+- The fix of a shape finding moves or restructures code in a "read closely" area.
+- The implementer rejected a blocker.
+
+After each other fix, start none. Give the new `reviewer` the full diff, the diff between the two snapshots, and each
 earlier finding with the answer of the implementer. If the mode is not `off`, give it the sentence about "To prove" too.
-If the verdict is "Cannot judge", get what is missing and review again. This is not a round of fixes.
+If it finds a blocker, stop the task and ask the user. Its other findings get a fix as above, without another review.
+
+The fix of what the attacker found counts on its own, so it can get one such review too. If the verdict is "Cannot
+judge", get what is missing and review again. This does not count as the review of a fix.

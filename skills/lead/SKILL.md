@@ -123,7 +123,7 @@ report.
 
 Stop the task and ask the user if one of these is true:
 
-- The review has a blocker after three rounds.
+- The review of a fix has a blocker.
 - The same blocker comes back after a fix.
 - The implementer and the reviewer or the test writer disagree, and the code and the plan do not settle it.
 - The plan is wrong or has a gap that needs a decision.
@@ -147,10 +147,10 @@ you say so:
 
 1. Combine the branches on the new branch `chore/<effort>-combined`, and run all checks on the result. Do not
    push it. A commit without a branch keeps its worktree.
-2. If there was more than one task, start a new `reviewer` for the whole diff against all requirements. It looks for
-   what no single task shows, such as a requirement that fell between two tasks. If the mode is not `off`, give it the
-   sentence about "To prove" in `review.md` too. Start an attacker here only if this review adds a line there, and then
-   follow `what-the-attacker-found.md`.
+2. If two tasks change the same file, or one builds on another, start a new `reviewer` for the whole diff against all
+   requirements. It looks for what no single task shows, such as one rule in two tasks. If the mode is not `off`, give it
+   the sentence about "To prove" in `review.md` too. Start an attacker here only if this review adds a line there, and
+   then follow `what-the-attacker-found.md`.
 3. Use the whole result once as its user, from the first step to the last. Note each step that is awkward, surprising or
    does not fit the rest of the product.
 4. If you or the reviewer found something, make the branch `chore/<effort>-fix` from the combined result. If test
@@ -180,7 +180,7 @@ Then report. If the user stopped the effort, give at least the state of each tas
   this skill again.
 - **For you to try:** what you noted as its user. You judge the feel of a product badly, so ask.
 - **Questions:** each stopped task, with your recommendation.
-- **Left:** the improvements that you skipped, and what nobody tested.
+- **Left:** the findings that you skipped and why, and what nobody tested.
 - **To learn:** each mistake that came back, or that a review found late, with the check or the rule that would prevent
   it. Prefer a check. Propose it, and do not add it yourself.
 - **Cleaned up:** what `effort.sh remove` removed.
