@@ -229,9 +229,18 @@ Then write the report without the line for each area.
 
 - Check the change against the project's own rules first, then against the `implement` skill. Check its tests against
   the `tests` skill.
-- Look for a business rule in an adapter, a dependency that points out of the core, two owners of one fact,
-  a shallow wrapper, and a design that is too heavy for the problem.
 - Name the harm. A broken principle with no harm is not a finding.
+
+**Shape**
+
+Judge the structure of the code that the change adds or touches, also if it works. The `implement` skill is the standard.
+
+- Ask if each rule and each fact has one home. A second copy of a rule is a finding, also if the copies agree today.
+- Look for a business rule in an adapter, and a dependency that points out of the core.
+- Look for a shallow wrapper, a function that does two jobs, and a design that is too heavy for the problem.
+- Ask if the names are the words of the domain, and what the change can delete.
+- Name what gets harder to read or to change, and give a concrete form that is smaller or clearer. Without both, it is
+  taste and not a finding. It does not have to cause a bug.
 
 ## Keep only what holds
 
@@ -282,12 +291,14 @@ question.
 
 Then list the findings, with the worst first:
 
-- **Severity.** A blocker breaks the goal, a contract, data or security. Everything else is an improvement.
+- **Severity.** A blocker breaks the goal, a contract, data or security. A shape finding comes from the area "Shape" and
+  breaks none of these. Everything else is an improvement.
 - **Place.** The file and the line.
-- **Problem.** The input or the state that causes it, and what then goes wrong.
+- **Problem.** The input or the state that causes it, and what then goes wrong. For a shape finding, what gets harder to
+  read or to change.
 - **Fix.** The smallest change that solves it.
 
-End with one line for each of the six areas: what you checked, or why it does not apply. Then say what you
+End with one line for each of the seven areas: what you checked, or why it does not apply. Then say what you
 did not check. Do not add praise or a summary of the change.
 
 If the user wants the report as a comment, begin it with the line `<!-- agent-kit -->`, so that nobody takes it for an

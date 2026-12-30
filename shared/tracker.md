@@ -100,8 +100,9 @@ the user and the scripts of `skills/alone` do that.
 
 A blocker is met when its finished work is in the branch that the next task starts from. It does not have to be merged.
 
-When a `critic` finds the plan ready, write `Critique: ready, <date>` in the record. Remove the line if a requirement, a
-decision or a task changes.
+Write `Critique: ready, <date>` in the record when a `critic` finds the plan ready, or when each blocker is closed and
+"Critique" in the `plan` skill asks for no second critic. Remove the line only if a later change needs a new critic, as
+that section says.
 
 When a decision changes, change it in the record. If you may write to the issues, also change each
 issue that repeats it.

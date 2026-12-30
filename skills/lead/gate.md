@@ -16,8 +16,9 @@ Start no implementer and make no branch until the whole effort passes:
 First ask the user about each issue that does not count, and wait, because the critic gets only the approved text.
 
 If "Critique: ready" is not in the plan or the notes, start a `critic` and wait for it. If the plan changed after that,
-ask only about the change and the open tasks. Give it the full plan, or the issues and the comments that count, and the
-request of the user, word for word, without your opinion.
+start one only if "Critique" in the `plan` skill asks for it, and ask only about the change and the open tasks. Give it
+the full plan, or the issues and the comments that count, and the request of the user, word for word, without your
+opinion.
 
 Then close each hole:
 

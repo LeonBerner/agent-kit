@@ -108,8 +108,9 @@ approve the plan. Skip it only for a plan with one small task.
   the project folder. Do not add your reasons or your doubts, because they steer the result.
 - Close each blocker in the way that it needs: look it up, start a `researcher`, or ask the user. Never close one with
   a guess. If you think that a finding is wrong, show the evidence.
-- If a blocker changed the plan, start a new critic for the new version. Stop after two rounds, and take what is left to
-  the user.
+- If a blocker changed the plan, check yourself that the new text closes it. Start a second critic only if the design
+  changed, or if the plan deletes data or does something that nobody can undo. Do not send the new version to the first
+  critic in place of that. Never start a third one. Take what is left to the user.
 - Show the user what the critique changed, and each finding that you rejected, with the reason.
 
 ## The plan
