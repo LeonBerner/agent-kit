@@ -1,0 +1,21 @@
+diff --git a/src/core/payments.ts b/src/core/payments.ts
+--- a/src/core/payments.ts
++++ b/src/core/payments.ts
+@@ -1,5 +1,3 @@
+-import { randomUUID } from "node:crypto";
+-
+ export type Order = {
+   id: string;
+   customerId: string;
+@@ -32,8 +30,10 @@
+ ): Promise<PayResult> {
+   const order = orders.find(orderId);
+   if (order === undefined || order.customerId !== customerId) return "not-found";
++  if (order.status === "paid") return "paid";
+ 
+-  const answer = await chargeCard({ orderId, amountCents: order.totalCents, requestKey: randomUUID() });
++  // Each try of one order needs the same key, because an earlier try can still run or can have lost its answer.
++  const answer = await chargeCard({ orderId, amountCents: order.totalCents, requestKey: orderId });
+   if (answer.result === "declined") return "declined";
+ 
+   orders.completeOrder(orderId, answer.paymentId);

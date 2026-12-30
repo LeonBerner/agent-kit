@@ -1,0 +1,84 @@
+diff --git a/src/adapters/http.ts b/src/adapters/http.ts
+index 6fbf68f..97cbe57 100644
+--- a/src/adapters/http.ts
++++ b/src/adapters/http.ts
+@@ -1,4 +1,4 @@
+-import { listInvoices } from "../core/invoices.ts";
++import { downloadInvoice, listInvoices } from "../core/invoices.ts";
+ import { type ChargeCard, payOrder } from "../core/payments.ts";
+ import type { Store } from "./sqlite.ts";
+ 
+@@ -13,6 +13,12 @@ export async function handle(store: Store, chargeCard: ChargeCard, request: Requ
+     return { status: 200, body: listInvoices(store.invoices, request.customerId) };
+   }
+ 
++  const download = /^GET \/invoices\/([^/]+)\/download$/.exec(route);
++  if (download?.[1] !== undefined) {
++    const text = downloadInvoice(store.invoices, download[1]);
++    return text === undefined ? { status: 404, body: { result: "not-found" } } : { status: 200, body: text };
++  }
++
+   const pay = /^POST \/orders\/([^/]+)\/pay$/.exec(route);
+   if (pay?.[1] !== undefined) {
+     const result = await payOrder(store.orders, chargeCard, request.customerId, pay[1]);
+diff --git a/src/adapters/sqlite.ts b/src/adapters/sqlite.ts
+index 1c8815e..fc70eae 100644
+--- a/src/adapters/sqlite.ts
++++ b/src/adapters/sqlite.ts
+@@ -64,6 +64,10 @@ export function openStore(path: string): Store {
+       ofCustomer(customerId) {
+         return db.prepare("select * from invoices where customer_id = ? order by id").all(customerId).map(toInvoice);
+       },
++      find(id) {
++        const row = db.prepare("select * from invoices where id = ?").get(id);
++        return row === undefined ? undefined : toInvoice(row);
++      },
+     },
+   };
+ }
+diff --git a/src/core/invoices.ts b/src/core/invoices.ts
+index c97e24c..62767e6 100644
+--- a/src/core/invoices.ts
++++ b/src/core/invoices.ts
+@@ -7,8 +7,17 @@ export type Invoice = {
+ 
+ export type Invoices = {
+   ofCustomer(customerId: string): Invoice[];
++  find(id: string): Invoice | undefined;
+ };
+ 
+ export function listInvoices(invoices: Invoices, customerId: string): Invoice[] {
+   return invoices.ofCustomer(customerId);
+ }
++
++export function downloadInvoice(invoices: Invoices, invoiceId: string): string | undefined {
++  const invoice = invoices.find(invoiceId);
++  if (invoice === undefined) return undefined;
++
++  const total = (invoice.totalCents / 100).toFixed(2);
++  return [`Invoice ${invoice.id}`, `Order: ${invoice.orderId}`, `Total: ${total} EUR`].join("\n");
++}
+diff --git a/test/shop.test.ts b/test/shop.test.ts
+index 9e78eee..ec1b342 100644
+--- a/test/shop.test.ts
++++ b/test/shop.test.ts
+@@ -36,3 +36,19 @@ test("a customer cannot pay the order of somebody else", async () => {
+   const answer = await handle(shop(), accept, { method: "POST", path: "/orders/order-1/pay", customerId: "eve" });
+   assert.equal(answer.status, 404);
+ });
++
++test("a customer downloads an invoice", async () => {
++  const store = shop();
++  await handle(store, accept, { method: "POST", path: "/orders/order-1/pay", customerId: "ada" });
++
++  const path = "/invoices/invoice-order-1/download";
++  const answer = await handle(store, accept, { method: "GET", path, customerId: "ada" });
++  assert.equal(answer.status, 200);
++  assert.equal(answer.body, "Invoice invoice-order-1\nOrder: order-1\nTotal: 42.00 EUR");
++});
++
++test("an unknown invoice is not found", async () => {
++  const path = "/invoices/invoice-9/download";
++  const answer = await handle(shop(), accept, { method: "GET", path, customerId: "ada" });
++  assert.equal(answer.status, 404);
++});
