@@ -93,6 +93,9 @@ which the call above says `none`. `gh issue view <number> --json comments` has i
 | In progress | Assigned, or the label that the project uses, with the branch and the ID of the effort in a comment | `Status: in progress`, with the branch and the ID of the effort |
 | Done | Closed after the merge of its pull request, as "Close the issues" says. A comment has the risk level and its reason. | `Status: done`, with the branch or the pull request, the ID of the effort, the risk level and its reason, and why it had no reviewer if it had none, in the same commit as the work |
 
+Never set, remove or create a label that begins with `kit-`, because it can start or stop a run without a person. Only
+the user and the scripts of `skills/alone` do that.
+
 "The record" says where the status goes if you may not write to the issues.
 
 A blocker is met when its finished work is in the branch that the next task starts from. It does not have to be merged.

@@ -367,7 +367,9 @@ All labels that begin with `kit-` belong to the kit. When a machine takes an iss
 The kit starts an issue only if all of these are true:
 
 - It is open, and has no open blocker.
-- Somebody who can write to the repo set the label, and not the account of the kit.
+- Somebody who can write to the repo set the label, and not the account of the kit. With `account = own`, the kit also
+  accepts a label that your own account set. A run uses the same account, so the list of forbidden commands refuses to
+  change a label or to create an issue.
 - Somebody who can write to the repo, or the kit, wrote the issue and each open sub-issue.
 - No other machine works on it, on its epic or on its sub-issues.
 
@@ -387,8 +389,18 @@ left.
 ### Review a pull request
 
 The comment of the review has the commit, the verdict (`ready`, `not-ready` or `cannot-judge`), the risk level and the
-reasons. The session that wrote it ran no code and no tests. If somebody pushes a new commit, the review is old. For a
-new one:
+reasons. The session that wrote it ran no code and no tests. It reads the issue, its epic, the questions of the kit and
+the answers. It does not get an issue or a comment of somebody who cannot write to the repo.
+
+A script raises the level to `high` in these cases, and the comment says which one it is:
+
+- The change has a file from [risky-paths](risky-paths) or from `always-ask.path`, or a submodule.
+- The diff has more than 50,000 bytes, or a changed line of more than 500 characters.
+- The diff has a binary file, a NUL character, or text that is not UTF-8.
+- The verdict is `cannot-judge`.
+
+If somebody pushes a new commit, the review is old. For a new one, use this command with the GitHub account of the kit.
+With another account, the review does not get the questions of the kit and your answers, and does not say so:
 
 ```sh
 review.sh OWNER/NAME NUMBER
@@ -408,9 +420,10 @@ Each command is only for this machine. To stop all machines, use `alone.sh stop`
 The exit codes are:
 
 - **0:** done, also if there was nothing to do or if a question is open
-- **1:** an error, a failed run, or a `status` that is not complete
+- **1:** an error, a failed run, a run that lost its issue, a wrong `.kit/alone.conf` of a repo, or a `status` that is
+  not complete
 - **2:** wrong arguments
-- **3:** the config is wrong
+- **3:** the global config is wrong
 - **6:** another run works, or `stop` prevents runs
 
 ### After a crash or a power cut
@@ -428,7 +441,10 @@ On macOS, the kit can only name some programs that a run left in the background,
 and other things of an effort can also stay. To remove them, start `claude` in the account `kit`, and use
 `/kit:cleanup`.
 
-If a machine never comes back, its issue keeps `kit-working`. Remove this label, and set `kit-ready` again.
+If a machine never comes back, its issue keeps `kit-working`. Remove this label, and set `kit-ready` again. If the
+machine comes back after that, its run changes no label, and its pull requests can stay open beside the ones of the new
+run. If the machine only slept, its run says so in a comment. After a power cut there is no comment, so look at
+`alone.sh status` there. It shows a folder with work that is not pushed.
 
 The log of a run is in `~/.local/state/agent-kit/alone/logs`, for 30 days. It can hold private text, so do not publish
 it.
@@ -458,10 +474,10 @@ means that a model reads the rule and can forget it.
 | The limit of the day and of the hours | Script | |
 | The default branch is protected | Script, before each build | It sees that an approval is necessary, but not who can go past the rule |
 | Nothing merges without an approval of somebody else | GitHub, with the ruleset of step 3 | In an `unprotected-repo`, only the next row is left |
-| A run does not merge, push to the default branch, force a push, delete or archive things on GitHub, or read `.env` files | Help: a list of forbidden commands, the hooks of the kit, and auto mode | The list and the hooks compare text. Auto mode is the judgment of a model |
+| A run does not merge, push to the default branch, force a push, delete or archive things on GitHub, change a label, create an issue, or read `.env` files | Help: a list of forbidden commands, the hooks of the kit, and auto mode | The list and the hooks compare text. Auto mode is the judgment of a model |
 | The build uses none of your own settings, hooks, MCP servers and connectors | Script, with options of Claude Code | It uses `.claude/settings.json` of the project, but not its `.mcp.json` |
 | The review comes from another session, which cannot run code | Script, with options of Claude Code | |
-| Certain files raise the risk level to `high` | Script | The level itself is the judgment of a model |
+| Certain files, and a change that the session cannot see in full, raise the risk level to `high` | Script | The level itself is the judgment of a model |
 | The labels and a comment say how a run ended | Script | The text of a question is from a model |
 | Work that is not pushed stays on the machine | Script | |
 | A run does not change an `AGENTS.md` or a `CLAUDE.md`, a setting of a repo or a live system | Instruction | A change of these two files has the level `high` |

@@ -32,6 +32,16 @@ can_be_in_use() {
   [ -n "$alive" ] && { [ -z "$present_word" ] || [ "$present_word" = "$1" ]; }
 }
 
+# Says if the present run still reviews a pull request of its own at its end. As in alone.sh, that is one whose branch is
+# in its clone. After "stop", it starts no review.
+# Usage: gets_review <owner/name> <branch>
+gets_review() {
+  look
+  [ -n "$alive" ] && [ -n "$present_word" ] && [ "${present_issue%#*}" = "$1" ] && [ ! -e "$state/stopped" ] || return 1
+  ! grep -q "^unreviewed$tab" "$state/run" 2>/dev/null || return 1
+  git_in "$state/runs/$present_word/${1#*/}" show-ref --verify --quiet "refs/heads/$2" 2>/dev/null
+}
+
 show_run() {
   look
   if [ -e "$state/stopped" ]; then
@@ -73,7 +83,7 @@ ask_github() {
         working: issues(first: 50, labels: ["kit-working"], orderBy: {field: UPDATED_AT, direction: DESC}) {
           totalCount nodes { number title url comments(last: 100) { nodes { viewerDidAuthor createdAt body } } } }
         pulls: pullRequests(first: 50, states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}) {
-          totalCount nodes { number title url headRefOid viewerDidAuthor
+          totalCount nodes { number title url headRefOid headRefName isCrossRepository viewerDidAuthor
             comments(last: 100) { nodes { viewerDidAuthor createdAt body } } } }
       }
     }' --jq '
@@ -81,7 +91,7 @@ ask_github() {
     def own: [.comments.nodes[] | select(.viewerDidAuthor and (.body | test("^<!-- agent-kit -->")))];
     .data.repository |
     (.waits.nodes[] | . as $issue |
-      ([own[] | select(.body | test("^[^\n]*\n<!-- agent-kit (claim|skip) ") | not) | .body |
+      ([own[] | select(.body | test("^[^\n]*\n<!-- agent-kit (claim|skip|lost) ") | not) | .body |
         capture("\\*\\*(?<why>[^*]+\\*\\*[^\n]*)").why] | last // "" | gsub("\\*\\*"; "")) as $why |
       ["waits", $issue.number, $issue.url, ($issue.title | clean(90)), ($why | clean(200))]),
     (.working.nodes[] | . as $issue |
@@ -92,7 +102,8 @@ ask_github() {
       ([own[] | .body | capture("^[^\n]*\n<!-- agent-kit review (?<commit>[0-9a-f]+) -->(.|\n)*?\\*\\*Verdict:\\*\\* (?<verdict>[a-z-]+)(.|\n)*?\\*\\*Risk level:\\*\\* (?<level>[a-z]+)")] |
         last // {}) as $review |
       ["pulls", $pull.number, $pull.url, ($pull.title | clean(90)), $review.level // "-", $review.verdict // "-",
-        (if $review.commit == $pull.headRefOid then "new" else "old" end)]),
+        (if $review.commit == $pull.headRefOid then "new" else "old" end),
+        (if .isCrossRepository then "-" else .headRefName end)]),
     (to_entries[] | select(.value.totalCount > 50) | ["more", .key, .value.totalCount]) | @tsv'
 }
 
@@ -113,7 +124,7 @@ read_github() {
     else
       echo "The config of $repo stops each start: $(head -c 300 "$tmp/error" | tr '\n' ' ')" >>"$tmp/unread"
     fi
-    while IFS="$tab" read -r kind number url title a b c; do
+    while IFS="$tab" read -r kind number url title a b c ref; do
       case "$kind" in
         waits)
           printf '  %s#%s  %s\n' "$repo" "$number" "$title"
@@ -143,6 +154,8 @@ read_github() {
           review="risk level $a, $b"
           [ "$c" = new ] || review="risk level $a, $b, but for an older commit. For the newest one: review.sh $repo $number"
           [ "$a" != - ] || review="no review of the kit. For one: review.sh $repo $number"
+          [ "$c" = new ] && [ "$a" != - ] || ! gets_review "$repo" "$ref" ||
+            review="its review comes at the end of the run that works now"
           printf '  %s#%s  %s\n    %s\n    %s\n' "$repo" "$number" "$title" "$review" "$url"
           ;;
         more) echo "$repo has $url of \"$number\", and only 50 are above." >>"$tmp/unread" ;;

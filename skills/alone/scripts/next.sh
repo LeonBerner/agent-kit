@@ -3,17 +3,23 @@
 # and Linux, and needs git and gh.
 #
 #   next.sh [clear]
+#   next.sh holds <owner/name> <number> <word of the claim>
 #
 # With "clear", it only sets "waits" for the claims of this machine that have no run, and claims nothing.
+#
+# With "holds", it only says if kit-working on the issue still belongs to this claim. It changes nothing.
 #
 # It prints one line, <owner/name> TAB <number> TAB <issue|epic>, and only if the claim is complete. stderr names each
 # issue that it skips, with the reason.
 #
 # Exit codes: 0 claimed. 1 an error, a wrong config or an answer of GitHub that is not clear. With "clear", also an issue
 # with kit-working whose claim is not clear. 4 nothing to do, also after "clear". 5 the limit of the day.
+# With "holds": 0 yes. 4 no: another claim has the issue, or somebody removed kit-working after this claim. 1 GitHub gives
+# no clear answer, such as in the first seconds after the claim.
 #
-# Call it only while no run of this machine is alive, and never two times at once with one state folder. It takes each
-# claim of this machine that is still open for one without a run, such as after a power cut, and sets "waits".
+# Except with "holds", call it only while no run of this machine is alive, and never two times at once with one state
+# folder. It takes each claim of this machine that is still open for one without a run, such as after a power cut, and
+# sets "waits".
 #
 # No call of GitHub has a time limit here. The caller must limit the time of the whole script.
 #
@@ -58,7 +64,10 @@ die() {
   exit 1
 }
 
-case "$*" in '' | clear) ;; *) die "wrong arguments. Usage: next.sh [clear]" ;; esac
+case "$#:${1:-}" in
+  0: | 1:clear | 4:holds) ;;
+  *) die "wrong arguments. Usage: next.sh [clear], or next.sh holds <owner/name> <number> <word>" ;;
+esac
 
 here="$(cd "$(dirname "$0")" && pwd)"
 state="${XDG_STATE_HOME:-${HOME:-}/.local/state}/agent-kit/alone"
@@ -69,6 +78,9 @@ case "$wait" in '' | *[!0-9]*) die "KIT_ALONE_WAIT must be a number of seconds" 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
+
+# shellcheck source=skills/alone/scripts/github.sh disable=SC1091
+. "$here/github.sh"
 
 # ---- GitHub. Each filter checks the form of what it prints, so no text of somebody else reaches the shell. ----
 
@@ -142,17 +154,6 @@ trap 'exit 1' HUP INT TERM
     else unclear end'
 }
 
-# Usage: github <file for the answer> <argument of gh api>...
-github() {
-  answer="$1"
-  shift
-  if gh api "$@" >"$answer" 2>"$tmp/error" </dev/null; then
-    return 0
-  fi
-  say "GitHub: $(tr -c '\040-\176' '[ *]' <"$tmp/error")"
-  return 1
-}
-
 # Usage: read_timeline <ID of the issue> <file>
 # Writes the lines "on|off <label> <event> <time> [<who>]", "claim <comment> <time> <machine> <word> <label> <event>",
 # "waits <word>" and "skip <reason>", the oldest first.
@@ -193,19 +194,6 @@ comment() {
   github "$tmp/comment" "repos/$repo/issues/$1/comments" -f body="<!-- agent-kit -->
 <!-- agent-kit $2 -->
 $3" --jq "$filter"' "\(.id | number) \(.created_at | time)"'
-}
-
-# Says if a user can write to $repo: 0 yes, 1 no, 2 not clear.
-can_write() {
-  if ! grep -qxF -e "$repo $1 yes" -e "$repo $1 no" "$tmp/writers"; then
-    github "$tmp/permission" "repos/$repo/collaborators/$1/permission" --jq .permission || return 2
-    case "$(cat "$tmp/permission")" in
-      admin | write) echo "$repo $1 yes" >>"$tmp/writers" ;;
-      read | none) echo "$repo $1 no" >>"$tmp/writers" ;;
-      *) return 2 ;;
-    esac
-  fi
-  grep -qxF "$repo $1 yes" "$tmp/writers"
 }
 
 # ---- Claims ----
@@ -517,6 +505,32 @@ claim() {
   remove_label "$number" "$start"
 }
 
+# ---- holds ----
+
+# Usage: holds <number> <word>. It ends the script.
+holds() {
+  github "$tmp/issue" graphql -f query="$issue_query" -f owner="${repo%%/*}" -f name="${repo#*/}" -F number="$1" \
+    --jq "$filter .data.repository.issue | issue" || exit 1
+  read -r id _ <"$tmp/issue" || exit 1
+  read_timeline "$id" "$tmp/timeline" || exit 1
+  run_claim "$tmp/timeline" >"$tmp/claim" || exit 1
+  read -r _ _ _ found _ <"$tmp/claim" || found=""
+  [ "$found" != "$2" ] || exit 0
+  # GitHub can show an old state for some seconds. Only what comes after the own claim says that the issue is lost.
+  ! awk -v word="$2" -v found="$found" '
+    $1 == "claim" && $5 == word { claimed = 1 }
+    claimed && $1 == "on" && $2 == "kit-working" { set = 1 }
+    claimed && $1 == "off" && $2 == "kit-working" { removed = 1 }
+    END { exit !(claimed && ((found != "" && set) || removed)) }' "$tmp/timeline" || exit 4
+  say "$repo#$1: GitHub does not show clearly which claim has the run"
+  exit 1
+}
+
+if [ "${1:-}" = holds ]; then
+  repo="$2"
+  holds "$3" "$4"
+fi
+
 # ---- The start ----
 
 sh "$here/config.sh" >"$tmp/config" || exit 1
@@ -549,7 +563,6 @@ today="$(tr -d '\r' <"$tmp/viewer" | awk 'tolower($1) == "date:" {
 [ -n "$viewer" ] && [ -n "$today" ] || die "GitHub does not say which account this is, or which day"
 
 unclear=0
-true >"$tmp/writers"
 true >"$tmp/all"
 while read -r repo <&4; do
   sh "$here/config.sh" "$repo" >"$tmp/config" || exit 1

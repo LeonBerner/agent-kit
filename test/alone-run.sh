@@ -39,7 +39,7 @@ case "$*" in
     # The filter of the script is in the last argument. Here, only its two words are important.
     for last; do :; done
     [[ "$last" == *"claim [^ ]+ $WORD "* ]] || exit 9
-    cat "$HUB/comments" ;;
+    if [ -e "$HUB/raw-comments" ]; then jq -r "$last" "$HUB/raw-comments"; else cat "$HUB/comments"; fi ;;
   *issues/7/comments*)
     for last; do :; done
     [ "$#" = 4 ] && cat "${4#body=@}" >"$HUB/comment"
@@ -93,6 +93,13 @@ END
 echo 'read -r -t 300 _ <>"$FOLDER/silent"' >"$folder/waits"
 mkfifo "$folder/silent"
 cat >"$kit/skills/alone/scripts/next.sh" <<'END'
+if [ "$1" = holds ]; then
+  [ "$*" = "holds o/r 7 $WORD" ] || exit 9
+  # A line for each call, and the last one stays.
+  code="$(sed -n 1p "$HUB/holds" 2>/dev/null)"
+  [ ! -e "$HUB/holds" ] || [ "$(wc -l <"$HUB/holds")" -le 1 ] || { sed 1d "$HUB/holds" >"$HUB/more"; mv "$HUB/more" "$HUB/holds"; }
+  exit "${code:-0}"
+fi
 echo "called $*" >>"$HUB/next"
 [ "$*" != clear ] || { [ ! -e "$HUB/down" ] || exit 1; exit 4; }
 [ ! -e "$FOLDER/slow" ] || sleep 1
@@ -248,6 +255,54 @@ for rule in ScheduleWakeup CronCreate "Bash(gh pr merge*)" "Bash(gh api */merge*
 done
 ! grep -vE '^(ScheduleWakeup|CronCreate|(Bash|Read)\(.*\))$' "$folder/never" || fail "a rule has a wrong form"
 ! grep -qF -e '.env.*' -e 'Read(//**/.env.example)' "$folder/never" || fail "a rule covers the example file"
+# refuses <command>: Claude Code compares the full text of a command with each rule, and only "*" has a meaning there.
+refuses() {
+  local rule
+  while IFS= read -r rule; do
+    [[ "$rule" == "Bash("* ]] || continue
+    rule="${rule#Bash(}"
+    rule="${rule%)}"
+    rule="${rule//[/\\[}"
+    # shellcheck disable=SC2053
+    [[ "$1" != ${rule//]/\\]} ]] || return 0
+  done <"$folder/never"
+  return 1
+}
+while IFS= read -r command; do
+  refuses "$command" || fail "a run can start itself again: $command"
+done <<'END'
+gh issue edit 7 --add-label kit-ready
+gh issue edit 7 --remove-label kit-working
+gh -R o/r issue edit 7 --add-label kit-ready
+gh issue create --title a --body b --label kit-ready
+gh issue new -t a -b b -l kit-ready
+gh label edit bug --name kit-ready
+gh api repos/o/r/issues/7/labels -f labels[]=kit-ready
+gh api -X POST /repos/o/r/issues/7/labels --input file
+gh api --input file repos/o/r/issues/7/labels
+gh api -X DELETE repos/o/r/issues/7/labels/kit-waits
+gh api --method delete repos/o/r/issues/7/labels/kit-waits
+gh api repos/o/r/issues -f title=a -f 'labels[]=kit-ready'
+gh api graphql -f query='mutation { addLabelsToLabelable(input: {labelableId: "I1", labelIds: ["L1"]}) { clientMutationId } }'
+gh api graphql -f query='mutation { updateIssue(input: {id: "I1", labelIds: ["L1"]}) { clientMutationId } }'
+END
+while IFS= read -r command; do
+  ! refuses "$command" || fail "a run needs this command: $command"
+done <<'END'
+gh issue comment 7 --body "To answer, write 1A. Then set the label `kit-ready` again."
+gh issue comment 7 --body "Set the label with gh issue edit 7 --add-label kit-ready"
+gh issue comment 7 --body-file /tmp/labels.md
+gh issue view 7 --json labels,comments
+gh issue list --label kit-ready
+gh label list
+gh pr create --title "feat: edit labels" --body "It adds a label to an issue. Closes #7"
+gh pr edit 9 --body "The labels of the issue stay. Refs #7"
+gh pr comment 9 --body "labels"
+gh api repos/o/r/issues/7/comments -f body="Set the label kit-ready again"
+gh api repos/o/r/issues/7/comments -f body="The change is in src/labels.ts and src/labels/a.ts"
+gh api graphql -f query='{viewer{login} repository(owner:"o",name:"r"){issue(number:7){viewerDidAuthor lastEditedAt editor{login}}}}'
+git push -u origin feat/issue-7-labels
+END
 grep -q '"KIT_ALLOW_MERGE":""' "$folder/arguments" || fail "a project can turn off the hook against a merge"
 [[ "$(cat "$folder/ceiling")" == 21600000 ]] || fail "the agents have another limit than the run"
 [[ "$(tail -n 2 "$folder/system")" == $'\n'"This run uses the owner's own account." ]] || fail "wrong end of the system prompt"
@@ -382,6 +437,63 @@ touch "$HUB/down"
 run 1
 wrote
 stays
+
+# A machine that sleeps past its limit can find a run of another machine on its issue.
+for outcome in question built; do
+  start "a run that lost its issue: $outcome"
+  session 'effort kit-one-1a "$PWD"; says end; ends "kit-alone: '"$outcome"'"'
+  echo 4 >"$HUB/holds"
+  run 1
+  wrote comment
+  comment "does not have this issue any more" "changed no label" "Run ended: kit-one-1a" "<!-- agent-kit lost $WORD -->" \
+    'If the issue has `kit-waits`, the earlier comment with the question or the reason still counts.' \
+    'work is left, remove `kit-working` if it is there, and set the label `kit-ready` again'
+  ! grep -q "agent-kit waits" "$HUB/comment" || fail "the comment has the mark of an issue that waits"
+  [[ ! -s "$folder/out" ]] || fail "a caller could take the issue for one with a state"
+  grep -q "changed no label" "$folder/err" || fail "it does not say that it lost the issue"
+  gone
+  alone status 0
+  grep -q "^The last run ended 0 minutes ago: o/r#7, lost" "$folder/out" || fail "status does not show the last run"
+done
+
+if command -v jq >/dev/null; then
+  # last_comment <second line of the comment that comes after the claim>
+  last_comment() {
+    session 'ends "kit-alone: built"'
+    local own='{"viewerDidAuthor":true,"body":"<!-- agent-kit -->\n'
+    printf '%s\n' "{\"data\":{\"repository\":{\"issue\":{\"comments\":{\"nodes\":[
+      $own<!-- agent-kit claim machine-1 $WORD kit-ready E1 -->\"},$own$1\\n\\nRun ended: kit-one-1a\"}]}}}}}" >"$HUB/raw-comments"
+    run 0
+  }
+  start "the last comment of the run"
+  last_comment "**Built.**"
+  wrote "remove kit-working"
+  start "another run that lost the issue wrote the last comment"
+  last_comment "<!-- agent-kit lost ab -->"
+  wrote comment "remove kit-working"
+fi
+
+start "GitHub shows the claim only after some seconds, and stop comes in between"
+config separate
+printf '1\n1\n0\n' >"$HUB/holds"
+run 1 & runner=$!
+until_there "$state/run"
+for _ in {1..100}; do [[ "$(wc -l <"$HUB/holds")" -eq 3 ]] || break; sleep 0.1; done
+began="$(date +%s)"
+beside stop >"$folder/stop" 2>&1 || fail "stop failed: $(cat "$folder/stop")"
+wait "$runner" || fail "the end after stop is wrong"
+[[ $(($(date +%s) - began)) -lt 60 ]] || fail "stop took too long"
+no_session
+wrote comment "${waits[@]}"
+comment "no rule of the branch"
+
+start "GitHub does not say if the run still has its issue"
+session 'touch -t 202001010000 "$XDG_STATE_HOME/agent-kit/alone/starts"; says end; ends "kit-alone: question"'
+echo 1 >"$HUB/holds"
+run 1
+wrote
+stays
+[[ -s "$state/run" ]] || fail "the next start does not know about this run"
 
 # refused <name> <text>: the issue waits, and nothing was built
 refused() {
@@ -583,6 +695,7 @@ alone status 0
 for text in "o/r#7, from 2026" " feat/a$" "rm -rf '$state/runs/$WORD'$"; do
   grep -q "$text" "$folder/out" || fail "status does not show what stayed: $text"
 done
+[[ ! -e "$state/crashed" ]] || fail "this test must show that status needs no file crashed"
 
 start "status during the recovery"
 killed "$crash"
@@ -717,6 +830,34 @@ alone stop 0
 
 # ---- status ----
 
+start "a pull request of the present run"
+echo "1 feat/a" >"$HUB/pulls"
+session 'work feat/a; hang started'
+run 1 & runner=$!
+until_there "$folder/started"
+until_there "$state/session"
+printf 'pulls\t%s\tu\tTitle\t%s\t%s\t%s\t%s\n' 1 - - old feat/a 2 low ready old feat/a 3 low ready new feat/a \
+  4 - - old feat/b 5 - - old - >"$HUB/status"
+# reviews_of <text for each of the five pull requests>...
+reviews_of() {
+  beside status >"$folder/status" 2>&1 || fail "status failed"
+  [[ "$(grep -A 1 "^  o/r#[1-5]  Title" "$folder/status" | grep "^    " | cut -c 5-)" == "$(printf '%s\n' "$@")" ]] ||
+    fail "wrong reviews: $(cat "$folder/status")"
+}
+later="its review comes at the end of the run that works now"
+none="no review of the kit. For one: review.sh o/r"
+old="risk level low, ready, but for an older commit. For the newest one: review.sh o/r"
+reviews_of "$later" "$later" "risk level low, ready" "$none 4" "$none 5"
+# The reviews are over.
+cp "$state/run" "$folder/run-before"
+printf 'unreviewed\t\n' >>"$state/run"
+reviews_of "$none 1" "$old 2" "risk level low, ready" "$none 4" "$none 5"
+mv "$folder/run-before" "$state/run"
+beside stop >"$folder/stop" 2>&1 || fail "stop failed: $(cat "$folder/stop")"
+wait "$runner" || fail "the end after stop is wrong"
+beside status >"$folder/status" 2>&1 || fail "status failed"
+! grep -q "$later" "$folder/status" || fail "status promises a review after the run"
+
 # during <commands>: alone.sh works, and does this while GitHub answers status
 during() {
   mkdir -p "$state/runs"
@@ -796,12 +937,12 @@ if command -v jq >/dev/null; then
   cat >"$HUB/raw" <<END
 {"data":{"repository":{
   "waits":{"totalCount":1,"nodes":[{"number":3,"title":"a\u001b[31m\tb","url":"u3","comments":{"nodes":[
-    {$own**Question 1: which color?**"},{$own<!-- agent-kit claim m9 ab kit-ready E1 -->\n**no**"},
+    {$own**Question 1: which color?**"},{$own<!-- agent-kit claim m9 ab kit-ready E1 -->\n**no**"},{$own<!-- agent-kit lost ab -->\n**no**"},
     {"viewerDidAuthor":false,"createdAt":"2026-01-01T00:00:00Z","body":"<!-- agent-kit -->\n**false**"}]}}]},
   "working":{"totalCount":1,"nodes":[{"number":4,"title":"t","url":"u4","comments":{"nodes":[
     {$own<!-- agent-kit claim m9 ab kit-ready E1 -->\nx"}]}}]},
   "pulls":{"totalCount":60,"nodes":[
-    {"number":9,"title":"t","url":"u9","headRefOid":"aa","viewerDidAuthor":true,"comments":{"nodes":[
+    {"number":9,"title":"t","url":"u9","headRefOid":"aa","headRefName":"feat/a","isCrossRepository":false,"viewerDidAuthor":true,"comments":{"nodes":[
       {$own<!-- agent-kit review aa -->\n**Review of aa**\n\n- **Verdict:** ready\n- **Risk level:** low\n"}]}},
     {"number":10,"title":"t","url":"u10","headRefOid":"aa","viewerDidAuthor":false,"comments":{"nodes":[]}}]}}}}
 END
